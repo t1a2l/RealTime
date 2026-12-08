@@ -10,7 +10,6 @@ namespace RealTime.Patches
     using RealTime.Managers;
     using RealTime.Simulation;
     using SkyTools.Tools;
-    using UnityEngine;
 
     [HarmonyPatch]
     internal static class EventManagerPatch
@@ -108,6 +107,30 @@ namespace RealTime.Patches
             return true;
         }
 
+        [HarmonyPatch(typeof(EventManager), "ScheduleEventRoute")]
+        [HarmonyPrefix]
+        public static void ScheduleEventRoute(EventManager __instance, ushort eventRouteIndex)
+        {
+            ushort building = __instance.m_eventRoutes.m_buffer[eventRouteIndex].m_startBuilding;
+            if (building == 0)
+            {
+                return;
+            }
+
+            ushort idx = Singleton<BuildingManager>.instance.m_buildings.m_buffer[building].m_eventIndex;
+            int guard = 0;
+            while (idx != 0 && guard++ < 256)
+            {
+                ushort next = __instance.m_events.m_buffer[idx].m_nextBuildingEvent;
+                if (__instance.m_events.m_buffer[idx].m_startFrame > int.MaxValue)
+                {
+                    Log.Debug(LogCategory.Events, $"Releasing event {idx} with invalid start frame {__instance.m_events.m_buffer[idx].m_startFrame}");
+                    __instance.ReleaseEvent(idx);
+                }
+                idx = next;
+            }
+        }
+
         [HarmonyPatch(typeof(EventManager), "PopulateRouteSchedule")]
         [HarmonyPrefix]
         public static bool PopulateRouteSchedule(EventManager __instance, ushort eventRouteIndex, DateTime startDate, EventRouteData.EventRouteSchedule[] schedule, ref FastList<EventRouteData> ___m_eventRoutes, ref bool __result)
@@ -147,8 +170,6 @@ namespace RealTime.Patches
                     Log.Debug(LogCategory.Events, TimeInfo.Now, $"Initial calculated dateTime for schedule {i}: {dateTime:dd/MM/yyyy HH:mm}");
                 }
 
-                dateTime = WorldInfoPanelPatch.AdjustEventStartTime(dateTime);
-
                 if (TimeInfo != null && TimeInfo.Now != null)
                 {
                     Log.Debug(LogCategory.Events, TimeInfo.Now, $"Adjusted dateTime for schedule {i}: {dateTime:dd/MM/yyyy HH:mm}");
@@ -166,6 +187,12 @@ namespace RealTime.Patches
 
                 for (int k = 0; k < occurrences; k++)
                 {
+                    while (dateTime <= startDate)
+                    {
+                        dateTime = eventTimeSchedules[i].Frequency == 1 ? dateTime.AddDays(1) : dateTime.AddDays(7);
+                        dateTime = WorldInfoPanelPatch.AdjustEventStartTime(dateTime);
+                    }
+
                     while (HasConflictWithCurrentEvent(eventRouteIndex, dateTime) || HasConflictWithGeneratedSchedule(schedule, count, dateTime))
                     {
                         dateTime = eventTimeSchedules[i].Frequency == 0 ? dateTime.AddDays(7) : dateTime.AddDays(1);
@@ -225,9 +252,8 @@ namespace RealTime.Patches
 
         private static DateTime CalculateNextEvent(DateTime currentDate, int scheduleDay, int scheduleMonth, int scheduleHour, int scheduleMinute)
         {
-            int year = currentDate.Year;
-            Log.Debug(LogCategory.Events, SimulationManager.instance.m_currentGameTime, $"Year is {year} Month is {scheduleMonth}, Day is {scheduleDay}, Hour is {scheduleHour}, Minute is {scheduleMinute}");
-            return new DateTime(year, scheduleMonth, scheduleDay, scheduleHour, scheduleMinute, 0);
+            Log.Debug(LogCategory.Events, currentDate, $"Year is {currentDate.Year} Month is {scheduleMonth}, Day is {scheduleDay}, Hour is {scheduleHour}, Minute is {scheduleMinute}");
+            return WorldInfoPanelPatch.GetNextOccurrence(currentDate, scheduleMonth, scheduleDay, scheduleHour, scheduleMinute);
         }
 
         private static bool HasConflictWithCurrentEvent(ushort eventRouteIndex, DateTime candidate)
@@ -236,7 +262,6 @@ namespace RealTime.Patches
             {
                 return false;
             }
-
 
             ref var route = ref Singleton<EventManager>.instance.m_eventRoutes.m_buffer[eventRouteIndex];
             ushort currentEventId = route.m_event;
@@ -252,12 +277,22 @@ namespace RealTime.Patches
                 return false;
             }
 
+            if (ev.m_startFrame > int.MaxValue)
+            {
+                return false; // corrupted/wrapped frame, ignore
+            }
+
+            if (TimeAdjustment == null || Singleton<LoadingManager>.instance.m_currentlyLoading)
+            {
+                return false;
+            }
+
             DateTime currentStart;
             try
             {
                 currentStart = TimeAdjustment.GetOriginalTime(ev.m_startFrame);
             }
-            catch
+            catch (ArgumentOutOfRangeException)
             {
                 return false;
             }

@@ -1074,13 +1074,11 @@ namespace RealTime.Patches
                         var dropDownHour_action = eventConfigs.items[scheduleIndex].Find<UIDropDown>("DropdownHour");
                         var dropDownMinute_action = eventConfigs.items[scheduleIndex].Find<UIDropDown>("DropdownMinute");
 
-                        int year = Singleton<SimulationManager>.instance.m_currentGameTime.Year;
                         int startMonth = scheduleData[scheduleIndex].m_startMonth + 1;
                         int startDay = scheduleData[scheduleIndex].m_startDay + 1;
                         int startHour = eventTimeSchedules[scheduleIndex].StartHour;
                         int startMinute = eventTimeSchedules[scheduleIndex].StartMinute;
-                        var startDateTime = new DateTime(year, startMonth, startDay, startHour, startMinute, 0);
-                        var newDateTime = AdjustEventStartTime(startDateTime);
+                        var newDateTime = GetNextOccurrence(Singleton<SimulationManager>.instance.m_currentGameTime, startMonth, startDay, startHour, startMinute);
 
                         dropDownHour_action.selectedIndex = newDateTime.Hour;
                         dropDownMinute_action.selectedIndex = GetMinuteIndex(newDateTime.Minute);
@@ -1180,8 +1178,8 @@ namespace RealTime.Patches
                         {
                             ref var eventData = ref Singleton<EventManager>.instance.m_events.m_buffer[num2];
                             var uIPanel = ___m_PastEventList.items[num];
-                            var labelDate = uIPanel.Find<UILabel>("LabelDate");
-                            labelDate.text = Singleton<SimulationManager>.instance.FrameToTime(eventData.m_startFrame).ToString("g", LocalizationProvider.CurrentCulture);
+                            var labelDate = uIPanel.Find<UILabel>("LabelDate");    
+                            labelDate.text = SafeFrameToTime(eventData.m_startFrame);
                             num2 = eventData.m_nextBuildingEvent;
                             num++;
                         }
@@ -1195,14 +1193,13 @@ namespace RealTime.Patches
             {
                 var scheduledEvents = Singleton<EventManager>.instance.m_eventRoutes.m_buffer[___m_eventRouteID].m_scheduledEvents;
                 ushort num = Singleton<EventManager>.instance.m_eventRoutes.m_buffer[___m_eventRouteID].m_event;
-                if(num == 0)
+                if (num == 0)
                 {
                     ___m_NextEventDate.text = scheduledEvents[0].m_startDate.ToString("g", LocalizationProvider.CurrentCulture);
                 }
                 else
                 {
-                    var dateTime = Singleton<SimulationManager>.instance.FrameToTime(Singleton<EventManager>.instance.m_events[num].m_startFrame);
-                    ___m_NextEventDate.text = dateTime.ToString("g", LocalizationProvider.CurrentCulture);
+                    ___m_NextEventDate.text = SafeFrameToTime(Singleton<EventManager>.instance.m_events[num].m_startFrame);
                 }
                 var buffer = Singleton<EventManager>.instance.m_eventRoutes.m_buffer;
                 var scheduleData = buffer[___m_eventRouteID].m_scheduleData;
@@ -1365,7 +1362,6 @@ namespace RealTime.Patches
                 var buffer = Singleton<EventManager>.instance.m_eventRoutes.m_buffer;
                 var scheduleData = buffer[___m_eventRouteID].m_scheduleData;
                 var eventTimeSchedules = EventRouteTimeManager.GetEventTimeSchedules(___m_eventRouteID);
-                int year = Singleton<SimulationManager>.instance.m_currentGameTime.Year;
                 int startMonth = scheduleData[scheduleIndex].m_startMonth + 1;
                 int startHour = eventTimeSchedules[scheduleIndex].StartHour;
                 int startMinute = eventTimeSchedules[scheduleIndex].StartMinute;
@@ -1387,8 +1383,8 @@ namespace RealTime.Patches
                     {
                         uIDropDown.selectedIndex = b;
                     }
-                    var startDateTime = new DateTime(year, startMonth, b + 1, startHour, startMinute, 0);
-                    var newDateTime = AdjustEventStartTime(startDateTime);
+
+                    var newDateTime = GetNextOccurrence(Singleton<SimulationManager>.instance.m_currentGameTime, startMonth, b + 1, startHour, startMinute);
                     var labelOverlapWarning = ___m_EventConfigs.items[scheduleIndex].Find<UILabel>("LabelOverlapWarning");
                     var buttonStartNow = ___m_EventConfigs.items[scheduleIndex].Find<UIButton>("ButtonStartNow");
                     if (HasScheduleConflict(___m_eventRouteID, scheduleIndex, newDateTime))
@@ -1419,7 +1415,6 @@ namespace RealTime.Patches
                 var buffer = Singleton<EventManager>.instance.m_eventRoutes.m_buffer;
                 var scheduleData = buffer[___m_eventRouteID].m_scheduleData;
                 var eventTimeSchedules = EventRouteTimeManager.GetEventTimeSchedules(___m_eventRouteID);
-                int year = Singleton<SimulationManager>.instance.m_currentGameTime.Year;
                 int startDay = scheduleData[scheduleIndex].m_startDay + 1;
                 int startHour = eventTimeSchedules[scheduleIndex].StartHour;
                 int startMinute = eventTimeSchedules[scheduleIndex].StartMinute;
@@ -1437,8 +1432,7 @@ namespace RealTime.Patches
                         uIDropDown.selectedIndex = num - 1;
                     }
                     RefreshEventSchedule(__instance);
-                    var startDateTime = new DateTime(year, b + 1, startDay, startHour, startMinute, 0);
-                    var newDateTime = AdjustEventStartTime(startDateTime);
+                    var newDateTime = GetNextOccurrence(Singleton<SimulationManager>.instance.m_currentGameTime, b + 1, startDay, startHour, startMinute);
                     var labelOverlapWarning = ___m_EventConfigs.items[scheduleIndex].Find<UILabel>("LabelOverlapWarning");
                     var buttonStartNow = ___m_EventConfigs.items[scheduleIndex].Find<UIButton>("ButtonStartNow");
                     if (HasScheduleConflict(___m_eventRouteID, scheduleIndex, newDateTime))
@@ -1469,7 +1463,6 @@ namespace RealTime.Patches
                 var eventTimeSchedules = EventRouteTimeManager.GetEventTimeSchedules(routeID);
                 var buffer = Singleton<EventManager>.instance.m_eventRoutes.m_buffer;
                 var scheduleData = buffer[routeID].m_scheduleData;
-                int year = Singleton<SimulationManager>.instance.m_currentGameTime.Year;
                 int startMonth = scheduleData[scheduleIndex].m_startMonth + 1;
                 int startDay = scheduleData[scheduleIndex].m_startDay + 1;
                 int startMinute = eventTimeSchedules[scheduleIndex].StartMinute;
@@ -1478,8 +1471,7 @@ namespace RealTime.Patches
                 byte b = (byte)value;
                 if (startHour != b)
                 {
-                    var startDateTime = new DateTime(year, startMonth, startDay, b, startMinute, 0);
-                    var newDateTime = AdjustEventStartTime(startDateTime);
+                    var newDateTime = GetNextOccurrence(Singleton<SimulationManager>.instance.m_currentGameTime, startMonth, startDay, b, startMinute);
                     var labelOverlapWarning = eventConfigs.items[scheduleIndex].Find<UILabel>("LabelOverlapWarning");
                     var buttonStartNow = eventConfigs.items[scheduleIndex].Find<UIButton>("ButtonStartNow");
                     if (HasScheduleConflict(routeID, scheduleIndex, newDateTime))
@@ -1527,7 +1519,6 @@ namespace RealTime.Patches
                 var eventTimeSchedules = EventRouteTimeManager.GetEventTimeSchedules(routeID);
                 var buffer = Singleton<EventManager>.instance.m_eventRoutes.m_buffer;
                 var scheduleData = buffer[routeID].m_scheduleData;
-                int year = Singleton<SimulationManager>.instance.m_currentGameTime.Year;
                 int startMonth = scheduleData[scheduleIndex].m_startMonth + 1;
                 int startDay = scheduleData[scheduleIndex].m_startDay + 1;
                 int startHour = eventTimeSchedules[scheduleIndex].StartHour;
@@ -1538,8 +1529,7 @@ namespace RealTime.Patches
                 int minute = int.Parse(uIDropDown.items[b]);
                 if (startMinute != minute)
                 {
-                    var startDateTime = new DateTime(year, startMonth, startDay, startHour, minute, 0);
-                    var newDateTime = AdjustEventStartTime(startDateTime);
+                    var newDateTime = GetNextOccurrence(Singleton<SimulationManager>.instance.m_currentGameTime, startMonth, startDay, startHour, minute);
                     var labelOverlapWarning = eventConfigs.items[scheduleIndex].Find<UILabel>("LabelOverlapWarning");
                     var buttonStartNow = eventConfigs.items[scheduleIndex].Find<UIButton>("ButtonStartNow");
                     if (HasScheduleConflict(routeID, scheduleIndex, newDateTime))
@@ -1610,6 +1600,32 @@ namespace RealTime.Patches
 
         }
 
+        public static DateTime GetNextOccurrence(DateTime now, int month, int day, int hour, int minute)
+        {
+            month = Math.Max(1, Math.Min(12, month));
+
+            DateTime Build(int y) => new(y, month, Math.Max(1, Math.Min(DateTime.DaysInMonth(y, month), day)), hour, minute, 0);
+
+            var result = AdjustEventStartTime(Build(now.Year));
+            if (result <= now)
+            {
+                result = AdjustEventStartTime(Build(now.Year + 1));
+            }
+            return result;
+        }
+
+        public static string SafeFrameToTime(uint frame)
+        {
+            try
+            {
+                return Singleton<SimulationManager>.instance.FrameToTime(frame).ToString("g", LocalizationProvider.CurrentCulture);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return "?";
+            }
+        }
+
         public static DateTime AdjustEventStartTime(DateTime eventStartTime)
         {
             var result = eventStartTime;
@@ -1662,7 +1678,21 @@ namespace RealTime.Patches
             if (currentEventId != 0)
             {
                 ref var ev = ref Singleton<EventManager>.instance.m_events.m_buffer[currentEventId];
-                var currentStart = TimeAdjustment.GetOriginalTime(ev.m_startFrame);
+
+                if (TimeAdjustment == null || Singleton<LoadingManager>.instance.m_currentlyLoading)
+                {
+                    return false;
+                }
+
+                DateTime currentStart;
+                try
+                {
+                    currentStart = TimeAdjustment.GetOriginalTime(ev.m_startFrame);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    return false;
+                }
 
                 if (Overlaps(candidateStart, candidateStart + TimeSpan.FromHours(7), currentStart, currentStart + TimeSpan.FromHours(7)))
                 {

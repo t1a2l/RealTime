@@ -4,7 +4,6 @@ namespace RealTime.Patches
 {
     using System;
     using System.Collections.Generic;
-    using System.Globalization;
     using System.Linq;
     using System.Runtime.CompilerServices;
     using System.Text;
@@ -1178,7 +1177,7 @@ namespace RealTime.Patches
                         {
                             ref var eventData = ref Singleton<EventManager>.instance.m_events.m_buffer[num2];
                             var uIPanel = ___m_PastEventList.items[num];
-                            var labelDate = uIPanel.Find<UILabel>("LabelDate");    
+                            var labelDate = uIPanel.Find<UILabel>("LabelDate");
                             labelDate.text = SafeFrameToTime(eventData.m_startFrame);
                             num2 = eventData.m_nextBuildingEvent;
                             num++;

@@ -351,6 +351,17 @@ namespace RealTime.Events
             return null;
         }
 
+        private static bool IsRaceOrParade(ICityEvent ev)
+        {
+            if (ev is not VanillaEvent vanilla)
+            {
+                return false;
+            }
+
+            ref var data = ref EventManager.instance.m_events.m_buffer[vanilla.EventId];
+            return data.Info?.m_eventAI is RaceEventAI || data.Info?.m_type == EventManager.EventType.RaceOrParade;
+        }
+
         private void Update()
         {
             for (int i = activeEvents.Count - 1; i >= 0; --i)
@@ -498,7 +509,7 @@ namespace RealTime.Events
                 }
             }
 
-            var newEvent = new VanillaEvent(eventId, eventInfo.Duration, eventInfo.TicketPrice, eventManager);
+            var newEvent = new VanillaEvent(eventId, eventInfo.Duration, eventInfo.PrepareDuration, eventInfo.DisorganizeDuration, eventInfo.TicketPrice, eventManager);
             newEvent.Configure(eventInfo.BuildingId, buildingManager.GetBuildingName(eventInfo.BuildingId), startTime);
             Log.Debug(LogCategory.Events, timeInfo.Now, $"Vanilla event registered for {newEvent.BuildingId}, start time {newEvent.StartTime}, end time {newEvent.EndTime}");
 
@@ -529,9 +540,9 @@ namespace RealTime.Events
                     return true;
                 }
 
-                    startTime = existingEvent.Value.EndTime;
-                    ++retryCount;
-                }
+                startTime = existingEvent.Value.EndTime;
+                ++retryCount;
+            }
             while (retryCount < EventStartTimeAdjustmentMaximumRetryCount);
 
             return false;
@@ -543,7 +554,7 @@ namespace RealTime.Events
             for (int i = finishedEvents.Count - 1; i >= 0; --i)
             {
                 var finishedEvent = finishedEvents[i];
-                bool isOldEvent = finishedEvent.EndTime.Day != timeInfo.Now.Day;
+                bool isOldEvent = finishedEvent.DisorganizeEndTime < timeInfo.Now && finishedEvent.DisorganizeEndTime.Day != timeInfo.Now.Day;
                 if (isOldEvent || MustCancelEvent(finishedEvent))
                 {
                     finishedEvents.RemoveAt(i);
@@ -660,6 +671,101 @@ namespace RealTime.Events
             Log.Debug(LogCategory.Events, $"RealTime: Removed event '{cityEvent.EventName}' " + $"on building {cityEvent.BuildingId} from upcoming events.");
         }
 
+        public bool HasOngoingOrCleanupEvent(ushort buildingId, DateTime now)
+        {
+            return AnyInWindow(activeEvents) || AnyInWindow(finishedEvents) || AnyInWindow(upcomingEvents);
+
+            bool AnyInWindow(IEnumerable<ICityEvent> events)
+            {
+                foreach (var e in events)
+                {
+                    if (now >= e.PrepareStartTime && now < e.DisorganizeEndTime && (e.BuildingId == buildingId || e.GetAttendanceBuildings().Contains(buildingId)))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        public void RevalidateUpcomingEvents(ushort buildingId)
+        {
+            if (!BuildingWorkTimeManager.BuildingWorkTimeExist(buildingId))
+            {
+                return;
+            }
+
+            var workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
+            if (workTime.WorkDays == null || workTime.WorkShifts == null || workTime.WorkShifts.Length == 0)
+            {
+                return;
+            }
+
+            bool changed = false;
+
+            var node = upcomingEvents.First;
+            while (node != null)
+            {
+                var ev = node.Value;
+                node = node.Next;
+
+                if (ev.BuildingId != buildingId || IsRaceOrParade(ev))
+                {
+                    continue;
+                }
+
+                var lead = ev.PrepareLead;
+                var span = ev.TotalSpan;
+                if (FitsWorkTime(workTime, ev.PrepareStartTime, span))
+                {
+                    continue;
+                }
+
+                upcomingEvents.Remove(ev); // so it can't collide with itself
+                changed = true;
+
+                if (TryEnsureUniqueStartTime(buildingId, ev.StartTime, lead, span, out var newStart))
+                {
+                    if (ev is VanillaEvent vanilla)
+                    {
+                        eventManager.SetStartTime(vanilla.EventId, newStart);
+                    }
+
+                    ev.Configure(ev.BuildingId, ev.BuildingName, newStart);
+                    InsertChronologically(ev);
+                    Log.Debug(LogCategory.Events, timeInfo.Now, $"Event in building {buildingId} rescheduled to {newStart}");
+                }
+                else
+                {
+                    if (ev is VanillaEvent vanilla)
+                    {
+                        eventManager.CancelEvent(vanilla.EventId);
+                    }
+
+                    Log.Debug(LogCategory.Events, timeInfo.Now, $"Event in building {buildingId} cancelled: no slot within work hours");
+                }
+            }
+
+            if (changed)
+            {
+                OnEventsChanged();
+            }
+        }
+
+        private void InsertChronologically(ICityEvent ev)
+        {
+            var before = upcomingEvents.FirstOrDefaultNode(e => e.StartTime >= ev.StartTime);
+            if (before == null)
+            {
+                upcomingEvents.AddLast(ev);
+            }
+            else
+            {
+                upcomingEvents.AddBefore(before, ev);
+            }
+        }
+
         private void CreateRandomEvent(ushort buildingId)
         {
             string buildingClass = buildingManager.GetBuildingClassName(buildingId);
@@ -723,7 +829,7 @@ namespace RealTime.Events
         }
 
         private bool FitsWorkTime(BuildingWorkTimeManager.WorkTime workTime, DateTime start, TimeSpan span)
-            {
+        {
             if (start < timeInfo.Now)
             {
                 span -= timeInfo.Now - start;   // the past can't be changed
@@ -736,7 +842,7 @@ namespace RealTime.Events
                 if (!workTime.IsWorkingAt(t))
                 {
                     return false;
-            }
+                }
             }
 
             // last instant just before the end (end itself is exclusive)
@@ -750,21 +856,21 @@ namespace RealTime.Events
         }
 
         private void GetConfigWindow(DateTime time, out float earliest, out float latest)
-            {
+        {
             if (config.IsWeekendEnabled && time.IsWeekend())
-                {
+            {
                 earliest = config.EarliestHourEventStartWeekend;
                 latest = config.LatestHourEventStartWeekend;
-                }
+            }
             else
-                {
+            {
                 earliest = config.EarliestHourEventStartWeekday;
                 latest = config.LatestHourEventStartWeekday;
             }
-                }
+        }
 
         private DateTime ApplyConfigWindow(DateTime eventStartTime, bool randomize)
-                {
+        {
             var result = eventStartTime;
             GetConfigWindow(result, out float earliest, out float latest);
 
@@ -773,17 +879,17 @@ namespace RealTime.Events
             result = result.AddHours(randomOffset).RoundCeil(EventStartTimeGranularity);
 
             if (result.Hour >= latest)
-                {
+            {
                 return result.Date.AddHours(24 + earliest + randomOffset).RoundCeil(EventStartTimeGranularity);
-                }
+            }
 
             if (result.Hour < earliest)
-                {
+            {
                 return result.AddHours(earliest - result.Hour + randomOffset).RoundCeil(EventStartTimeGranularity);
-                }
+            }
 
             return result;
-            }
+        }
 
         private void OnEventsChanged() => EventsChanged?.Invoke(this, EventArgs.Empty);
     }

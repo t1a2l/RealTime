@@ -336,7 +336,7 @@ namespace RealTime.CustomAI
             }
 
             // ignore closed buildings
-            if (!IsBuildingWorking(buildingId))
+            if (!IsBuildingWorking(buildingId, includeEventWindow: false))
             {
                 return false;
             }
@@ -391,7 +391,7 @@ namespace RealTime.CustomAI
             }
 
             // ignore closed buildings
-            if (!IsBuildingWorking(buildingId))
+            if (!IsBuildingWorking(buildingId, includeEventWindow: false))
             {
                 return false;
             }
@@ -653,37 +653,8 @@ namespace RealTime.CustomAI
                     return timeInfo.CurrentHour >= nextDayTime;
                 }
             }
-            return true;
-        }
-
-        /// <summary>
-        /// Determines whether an event is within operation hours
-        /// </summary>
-        /// <param name="data">The EventData to check.</param>
-        /// <returns>
-        ///   <c>true</c> if the event with the specified <paramref name="data"/> is currently within operation hours otherwise, <c>false</c>.
-        /// </returns>
-        public bool IsEventWithinOperationHours(ref EventData data)
-        {
-            var event_start_time = Singleton<SimulationManager>.instance.FrameToTime(data.m_startFrame);
-
-            if (config.IsWeekendEnabled && event_start_time.IsWeekend())
-            {
-                if(event_start_time.Hour > config.EarliestHourEventStartWeekend && event_start_time.Hour < config.LatestHourEventStartWeekend)
-                {
                     return true;
                 }
-            }
-            else
-            {
-                if (event_start_time.Hour > config.EarliestHourEventStartWeekday && event_start_time.Hour < config.LatestHourEventStartWeekday)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
 
         /// <summary>
         /// Determines whether the building with the specified <paramref name="buildingId"/> is a school building
@@ -811,10 +782,11 @@ namespace RealTime.CustomAI
         /// Determines whether the building with the specified <paramref name="buildingId"/> is currently working
         /// </summary>
         /// <param name="buildingId">The building ID to check.</param>
+        /// <param name="includeEventWindow">A value indicating whether to include the event window in the check.</param>
         /// <returns>
         ///   <c>true</c> if the building with the specified <paramref name="buildingId"/> is currently working otherwise, <c>false</c>.
         /// </returns>
-        public bool IsBuildingWorking(ushort buildingId)
+        public bool IsBuildingWorking(ushort buildingId, bool includeEventWindow = true)
         {
             if (buildingId == 0)
             {
@@ -842,7 +814,7 @@ namespace RealTime.CustomAI
 
             if (scheduleSourceId != buildingId)
             {
-                return IsBuildingWorking(scheduleSourceId);
+                return IsBuildingWorking(scheduleSourceId) || SimulationHandler.EventManager.HasOngoingOrCleanupEvent(buildingId, timeInfo.Now);
             }
 
             if (!BuildingWorkTimeManager.BuildingWorkTimeExist(buildingId))
@@ -852,7 +824,7 @@ namespace RealTime.CustomAI
 
             var workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
 
-            return workTime.IsWorkingAt(timeInfo.Now);
+            return workTime.IsWorkingAt(timeInfo.Now) || includeEventWindow && SimulationHandler.EventManager.HasOngoingOrCleanupEvent(buildingId, timeInfo.Now);
         }
 
         /// <summary>

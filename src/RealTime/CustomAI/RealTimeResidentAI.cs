@@ -11,6 +11,7 @@ namespace RealTime.CustomAI
     using RealTime.Managers;
     using SkyTools.Storage;
     using SkyTools.Tools;
+    using UnityEngine.Events;
 
     /// <summary>A class incorporating the custom logic for a city resident.</summary>
     /// <typeparam name="TAI">The type of the citizen AI.</typeparam>
@@ -146,21 +147,14 @@ namespace RealTime.CustomAI
                         string buildingName = Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID].Info.name;
                         text += $" and buildingId is {buildingID} and building name is {buildingName} and current location is {currentLocation}";
 
-                        if (buildingAI.IsBuildingWorking(buildingID))
+                        if (buildingAI.IsBuildingWorking(buildingID) || buildingAI.IsBuildingOpeningSoon(buildingID, 1))
                         {
-                            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} stay at building because it is open");
+                            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} stay at building because it is open or opening soon");
                         }
                         else
                         {
-                            if (buildingAI.IsBuildingOpeningSoon(buildingID, 1))
-                            {
-                                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} stay at building because it is opening soon");
-                            }
-                            else
-                            {
-                                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} reschedule because the building is currently closed");
-                                schedule.Schedule(ResidentState.Unknown);
-                            }
+                            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} reschedule because the building is currently closed");
+                            schedule.Schedule(ResidentState.Unknown);
                         }
                     }
                 }

@@ -18,10 +18,11 @@ namespace RealTime.CustomAI
         /// Determines whether the building with the specified <paramref name="buildingId"/> is working or not
         /// </summary>
         /// <param name="buildingId">The building ID to check.</param>
+        /// <param name="includeEventWindow">A value indicating whether to include the event window in the check.</param>
         /// <returns>
         ///   <c>true</c> if the building with the specified <paramref name="buildingId"/> is working otherwise, <c>false</c>.
         /// </returns>
-        internal bool IsBuildingWorking(ushort buildingId);
+        internal bool IsBuildingWorking(ushort buildingId, bool includeEventWindow = true);
 
         /// <summary>
         /// Get the number of workers currently working in the specified <paramref name="buildingId"/>

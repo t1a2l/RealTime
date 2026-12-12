@@ -2,7 +2,6 @@
 
 namespace RealTime.Patches
 {
-    using System.Reflection;
     using HarmonyLib;
     using RealTime.Config;
     using RealTime.CustomAI;
@@ -15,20 +14,6 @@ namespace RealTime.Patches
 
         /// <summary>Gets or sets the mod configuration.</summary>
         public static RealTimeConfig RealTimeConfig { get; set; }
-
-        private delegate void CancelDelegate(EventAI __instance, ushort eventID, ref EventData data);
-        private static readonly CancelDelegate Cancel = AccessTools.MethodDelegate<CancelDelegate>(typeof(EventAI).GetMethod("Cancel", BindingFlags.Instance | BindingFlags.NonPublic), null, true);
-
-        [HarmonyPatch(typeof(EventAI), "BuildingDeactivated")]
-        [HarmonyPrefix]
-        public static bool BuildingDeactivated(EventAI __instance, ushort eventID, ref EventData data)
-        {
-            if ((data.m_flags & (EventData.Flags.Completed | EventData.Flags.Cancelled)) == 0 && __instance.m_info && __instance.m_info.m_type != EventManager.EventType.AcademicYear && RealTimeBuildingAI != null && !RealTimeBuildingAI.IsEventWithinOperationHours(ref data))
-            {
-                Cancel(__instance, eventID, ref data);
-            }
-            return false;
-        }
 
         [HarmonyPatch(typeof(EventAI), "GetPrepareStartFrame")]
         [HarmonyPrefix]

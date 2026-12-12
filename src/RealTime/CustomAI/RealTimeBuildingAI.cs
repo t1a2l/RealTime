@@ -39,8 +39,6 @@ namespace RealTime.CustomAI
         private readonly ITimeInfo timeInfo;
         private readonly IBuildingManagerConnection buildingManager;
         private readonly IToolManagerConnection toolManager;
-        private readonly ITravelBehavior travelBehavior;
-        private readonly IRandomizer randomizer;
 
         private readonly bool[] lightStates;
         private readonly byte[] reachingTroubles;
@@ -67,22 +65,17 @@ namespace RealTime.CustomAI
         /// <param name="timeInfo">The time information source.</param>
         /// <param name="buildingManager">A proxy object that provides a way to call the game-specific methods of the <see cref="BuildingManager"/> class.</param>
         /// <param name="toolManager">A proxy object that provides a way to call the game-specific methods of the <see cref="ToolManager"/> class.</param>
-        /// <param name="travelBehavior">A behavior that provides simulation info for the citizens' traveling.</param>
         /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
         public RealTimeBuildingAI(
             RealTimeConfig config,
             ITimeInfo timeInfo,
             IBuildingManagerConnection buildingManager,
-            IToolManagerConnection toolManager,
-            ITravelBehavior travelBehavior,
-            IRandomizer randomizer)
+            IToolManagerConnection toolManager)
         {
             this.config = config ?? throw new ArgumentNullException(nameof(config));
             this.timeInfo = timeInfo ?? throw new ArgumentNullException(nameof(timeInfo));
             this.buildingManager = buildingManager ?? throw new ArgumentNullException(nameof(buildingManager));
             this.toolManager = toolManager ?? throw new ArgumentNullException(nameof(toolManager));
-            this.travelBehavior = travelBehavior ?? throw new ArgumentNullException(nameof(travelBehavior));
-            this.randomizer = randomizer ?? throw new ArgumentNullException(nameof(randomizer));
 
             lightStates = new bool[buildingManager.GetMaxBuildingsCount()];
             for (int i = 0; i < lightStates.Length; ++i)
@@ -653,10 +646,10 @@ namespace RealTime.CustomAI
                     return timeInfo.CurrentHour >= nextDayTime;
                 }
             }
-                    return true;
-                }
+            return true;
+        }
 
-        /// <summary>
+         /// <summary>
         /// Determines whether the building with the specified <paramref name="buildingId"/> is a school building
         /// </summary>
         /// <param name="buildingId">The building ID to check.</param>

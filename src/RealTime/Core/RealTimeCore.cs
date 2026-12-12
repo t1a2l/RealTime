@@ -135,7 +135,7 @@ namespace RealTime.Core
                 timeInfo,
                 Constants.MaxTravelTime);
 
-            if (!SetupCustomAI(timeInfo, configProvider.Configuration, gameConnections, eventManager, compatibility, randomizer))
+            if (!SetupCustomAI(timeInfo, configProvider.Configuration, gameConnections, eventManager, compatibility))
             {
                 Log.Error("The 'Real Time' mod failed to setup the customized AI and will now be deactivated.");
                 return null;
@@ -385,8 +385,7 @@ namespace RealTime.Core
             RealTimeConfig config,
             GameConnections<Citizen> gameConnections,
             RealTimeEventManager eventManager,
-            Compatibility compatibility,
-            GameRandomizer randomizer)
+            Compatibility compatibility)
         {
             var residentAIConnection = ResidentAIPatch.GetResidentAIConnection();
             if (residentAIConnection == null)
@@ -407,9 +406,7 @@ namespace RealTime.Core
                 config,
                 timeInfo,
                 gameConnections.BuildingManager,
-                new ToolManagerConnection(),
-                travelBehavior,
-                randomizer);
+                new ToolManagerConnection());
 
             var workBehavior = new WorkBehavior(config, gameConnections.Random, timeInfo, realTimeBuildingAI, travelBehavior);
             var schoolBehavior = new SchoolBehavior(config, gameConnections.Random, timeInfo, realTimeBuildingAI, travelBehavior);

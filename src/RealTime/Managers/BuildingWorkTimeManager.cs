@@ -23,7 +23,7 @@ namespace RealTime.Managers
 
         private const float MinimumShiftHours = 1f;
 
-        public const int CurrentDefaultVersion = 1;
+        public const int CurrentDefaultVersion = 2;
 
         internal static RealTimeBuildingAI RealTimeBuildingAI { get; set; }
 
@@ -103,7 +103,7 @@ namespace RealTime.Managers
         public struct WorkShiftTime
         {
             public float StartTime;   // e.g. 8.0f
-            public float EndTime;     // e.g. 17.0f — if EndTime < StartTime, wraps midnight
+            public float EndTime;     // e.g. 16.0f — if EndTime < StartTime, wraps midnight
 
             public readonly bool ContainsTime(float time)
             {
@@ -392,6 +392,7 @@ namespace RealTime.Managers
                 case ItemClass.Service.Beautification:
                 case ItemClass.Service.Monument:
                 case ItemClass.Service.Citizen:
+                case ItemClass.Service.Museums:
                 case ItemClass.Service.VarsitySports:
                 case ItemClass.Service.PlayerEducation:
                 case ItemClass.Service.Education when level == ItemClass.Level.Level3:
@@ -472,14 +473,14 @@ namespace RealTime.Managers
                         float startTime = RealTimeMod.configProvider.Configuration.SchoolBegin - 1;
                         shifts =
                         [
-                            new WorkShiftTime { StartTime = startTime, EndTime = 17f }
+                            new WorkShiftTime { StartTime = startTime, EndTime = 16f }
                         ];
                     }
                     else
                     {
                         shifts =
                         [
-                            new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 17f }
+                            new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 16f }
                         ];
                     }
                 }
@@ -501,16 +502,18 @@ namespace RealTime.Managers
                         float startTime = RealTimeMod.configProvider.Configuration.SchoolBegin - 1;
                         shifts =
                         [
-                            new WorkShiftTime { StartTime = startTime, EndTime = 17f },
-                            new WorkShiftTime { StartTime = 17f, EndTime = 23f }
+                            new WorkShiftTime { StartTime = startTime, EndTime = 16f },
+                            new WorkShiftTime { StartTime = 16f, EndTime = 23f }
                         ];
                         
                     }
                     else
                     {
+                        // was one shift by mistake
                         shifts =
                         [
-                            new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 17f }
+                            new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 16f },
+                            new WorkShiftTime { StartTime = 16f, EndTime = 0f }
                         ];
                     } 
                 }
@@ -532,7 +535,8 @@ namespace RealTime.Managers
                 IsDefault = true,
                 IsPrefab = false,
                 IsGlobal = false,
-                IsLocked = false
+                IsLocked = false,
+                DefaultVersion = CurrentDefaultVersion
             };
         }
 
@@ -573,12 +577,12 @@ namespace RealTime.Managers
 
             if (shiftCount == 1)
             {
-                shifts = continuousShift ? [new WorkShiftTime { StartTime = 8f, EndTime = 20f }] : [new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 17f }];
+                shifts = continuousShift ? [new WorkShiftTime { StartTime = 8f, EndTime = 20f }] : [new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 16f }];
             }
             else if (shiftCount == 2)
             {
                 shifts = continuousShift ? [new WorkShiftTime { StartTime = 8f, EndTime = 20f }, new WorkShiftTime { StartTime = 20f, EndTime = 8f }] :
-                    [new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 17f }, new WorkShiftTime { StartTime = 17f, EndTime = 23f }];
+                    [new WorkShiftTime { StartTime = extendedShift ? 7f : 8f, EndTime = 16f }, new WorkShiftTime { StartTime = 16f, EndTime = 23f }];
             }
             else // shiftCount == 3
             {
@@ -641,7 +645,7 @@ namespace RealTime.Managers
         public static bool AllowCustomizeOperationHours(ushort buildingID)
         {
             var building = Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID];
-            var buildingAI = building.Info.GetAI();
+            var buildingAI = building.Info.m_buildingAI;
             var service = building.Info.GetService();
             var sub_service = building.Info.GetSubService();
             var DistrictInstance = Singleton<DistrictManager>.instance;
@@ -672,13 +676,15 @@ namespace RealTime.Managers
                 return false;
             }
 
+            // isAllowedEventBuilding was added to allow customation to event buildings
             bool IsAllowedZonedCommercial = buildingAI is CommercialBuildingAI && service == ItemClass.Service.Commercial && !BuildingManagerConnection.IsHotel(buildingID);
             bool IsAllowedZonedGeneral = buildingAI is IndustrialBuildingAI || buildingAI is IndustrialExtractorAI || buildingAI is OfficeBuildingAI;
             bool isAllowedCityService = buildingAI is BankOfficeAI || buildingAI is PostOfficeAI || buildingAI is SaunaAI || buildingAI is TourBuildingAI || buildingAI is MonumentAI || buildingAI is MarketAI || buildingAI is LibraryAI;
             bool isAllowedParkBuilding = buildingAI is ParkBuildingAI && (DistrictInstance.GetPark(building.m_position) == 0 || service == ItemClass.Service.Monument) && !CarParkingBuildings.Any(s => building.Info.name.Contains(s));
             bool isAllowedIndustriesBuilding = buildingAI is ExtractingFacilityAI || buildingAI is ProcessingFacilityAI || buildingAI is UniqueFactoryAI || buildingAI is WarehouseAI || buildingAI is WarehouseStationAI || buildingAI is AuxiliaryBuildingAI;
+            bool isAllowedEventBuilding = buildingAI.SupportEvents(EventManager.EventType.Football | EventManager.EventType.Concert | EventManager.EventType.RocketLaunch, (EventManager.EventGroup)(-1));
             bool isPark = buildingAI is ParkAI && !CarParkingBuildings.Any(s => building.Info.name.Contains(s));
-            return IsAllowedZonedCommercial || IsAllowedZonedGeneral || isAllowedCityService || isAllowedParkBuilding || isPark || isAllowedIndustriesBuilding;
+            return IsAllowedZonedCommercial || IsAllowedZonedGeneral || isAllowedCityService || isAllowedParkBuilding || isPark || isAllowedIndustriesBuilding || isAllowedEventBuilding;
         }
 
         public static void MigrateLegacyBuildingWorkTimeDefaults(ushort buildingID, BuildingInfo buildingInfo)

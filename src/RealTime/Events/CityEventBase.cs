@@ -16,6 +16,12 @@ namespace RealTime.Events
         /// <summary>Gets the end time of this city event.</summary>
         public DateTime EndTime => StartTime.AddHours(GetDuration());
 
+        /// <summary>Gets the start time of the preparation phase.</summary>
+        public DateTime PrepareStartTime => StartTime.AddHours(-GetPrepareDuration());
+
+        /// <summary>Gets the end time of the disorganizing phase.</summary>
+        public DateTime DisorganizeEndTime => EndTime.AddHours(GetDisorganizeDuration());
+
         /// <summary>Gets the building ID this city event takes place in.</summary>
         public ushort BuildingId { get; private set; }
 
@@ -95,5 +101,21 @@ namespace RealTime.Events
         /// <summary> Gets the list of building IDs that are attending this city event, including the building ID this event takes place in.</summary>
         /// <returns>A set of building IDs attending this city event.</returns>
         public virtual HashSet<ushort> GetAttendanceBuildings() => [BuildingId];
+
+        /// <summary> Gets the duration of the preparation phase.</summary>
+        /// <returns>The preparation duration in hours.</returns>
+        protected virtual float GetPrepareDuration() => 0f;
+
+        /// <summary> Gets the duration of the disorganizing phase.</summary>
+        /// <returns>The disorganizing duration in hours.</returns>
+        protected virtual float GetDisorganizeDuration() => 0f;
+
+        /// <summary> Gets the duration of the preparation phase.</summary>
+        /// <returns>The preparation duration in hours.</returns>
+        public TimeSpan PrepareLead => TimeSpan.FromHours(GetPrepareDuration());
+
+        /// <summary> Gets the total duration of the city event.</summary>
+        /// <returns>The total duration in hours.</returns>
+        public TimeSpan TotalSpan => TimeSpan.FromHours(GetPrepareDuration() + GetDuration() + GetDisorganizeDuration());
     }
 }

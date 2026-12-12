@@ -129,6 +129,8 @@ namespace RealTime.GameConnection
             }
 
             float duration = eventData.Info.m_eventAI.m_eventDuration;
+            float prepareDuration = eventData.Info.m_eventAI.m_prepareDuration;
+            float disorganizeDuration = eventData.Info.m_eventAI.m_disorganizeDuration;
 
             if (eventData.Info?.m_eventAI is RaceEventAI raceEventAI && eventData.m_raceEventData != null)
             {
@@ -140,6 +142,8 @@ namespace RealTime.GameConnection
                 eventData.m_building,
                 eventData.StartTime,
                 duration,
+                prepareDuration,
+                disorganizeDuration,
                 eventData.m_ticketPrice / 100f);
             return true;
         }

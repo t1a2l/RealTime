@@ -15,6 +15,12 @@ namespace RealTime.Events
         /// <summary>Gets the end time of this city event.</summary>
         internal DateTime EndTime { get; }
 
+        /// <summary>Gets the time when the preparation phase starts.</summary>
+        internal DateTime PrepareStartTime { get; }
+
+        /// <summary>Gets the time when the disorganizing phase ends.</summary>
+        internal DateTime DisorganizeEndTime { get; }
+
         /// <summary>Gets the building ID this city event takes place in.</summary>
         internal ushort BuildingId { get; }
 
@@ -63,5 +69,13 @@ namespace RealTime.Events
         /// <summary> Gets the list of building IDs that are attending this city event, including the building ID this event takes place in.</summary>
         /// <returns>A set of building IDs attending this city event.</returns>
         internal HashSet<ushort> GetAttendanceBuildings();
+
+        /// <summary> Gets the duration of the preparation phase.</summary>
+        /// <returns>The preparation duration in hours.</returns>
+        internal TimeSpan PrepareLead { get; }
+
+        /// <summary> Gets the total duration of the city event.</summary>
+        /// <returns>The total duration in hours.</returns>
+        internal TimeSpan TotalSpan { get; }
     }
 }

@@ -15,11 +15,15 @@ namespace RealTime.Events
     /// <remarks>Initializes a new instance of the <see cref="VanillaEvent"/> class.</remarks>
     /// <param name="id">The event ID.</param>
     /// <param name="duration">The city event duration in hours.</param>
+    /// <param name="prepareDuration">The city event prepare duration in hours.</param>
+    /// <param name="disorganizeDuration">The city event disorganization duration in hours.</param>
     /// <param name="ticketPrice">The event ticket price.</param>
     /// <param name="eventManager">An <see cref="IEventManagerConnection"/> reference.</param>
-    internal sealed class VanillaEvent(ushort id, float duration, float ticketPrice, IEventManagerConnection eventManager) : CityEventBase
+    internal sealed class VanillaEvent(ushort id, float duration, float prepareDuration, float disorganizeDuration, float ticketPrice, IEventManagerConnection eventManager) : CityEventBase
     {
         private readonly float duration = duration;
+        private readonly float prepareDuration = prepareDuration;
+        private readonly float disorganizeDuration = disorganizeDuration;
         private readonly float ticketPrice = ticketPrice;
         private readonly IEventManagerConnection eventManager = eventManager ?? throw new System.ArgumentNullException(nameof(eventManager));
 
@@ -111,6 +115,14 @@ namespace RealTime.Events
         /// <summary>Calculates the city event duration.</summary>
         /// <returns>This city event duration in hours.</returns>
         protected override float GetDuration() => duration;
+
+        /// <summary>Calculates the city event prepare duration.</summary>
+        /// <returns>This city event prepare duration in hours.</returns>
+        protected override float GetPrepareDuration() => prepareDuration;
+
+        /// <summary>Calculates the city event disorganization duration.</summary>
+        /// <returns>This city event disorganization duration in hours.</returns>
+        protected override float GetDisorganizeDuration() => disorganizeDuration;
 
         /// <summary> Gets the list of building IDs that are attending this city event, including the building ID this event takes place in.</summary>
         /// <returns>A set of building IDs attending this city event.</returns>

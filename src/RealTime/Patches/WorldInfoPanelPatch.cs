@@ -340,6 +340,14 @@ namespace RealTime.Patches
 
             private static BuildingOperationHoursPanel ZonedBuildingOperationHoursPanel;
 
+            private static BuildingOperationHoursPanel ChirpXBuildingOperationHoursPanel;
+
+            private static BuildingOperationHoursPanel FestivalBuildingOperationHoursPanel;
+
+            private static BuildingOperationHoursPanel FootballBuildingOperationHoursPanel;
+
+            private static BuildingOperationHoursPanel VarsitySportsArenaBuildingOperationHoursPanel;
+
             private static OperationHoursSettingsCheckBoxPanel CityServiceOperationHoursCheckBoxPanel;
 
             private static OperationHoursSettingsCheckBoxPanel UniqueFactoryOperationHoursCheckBoxPanel;
@@ -347,6 +355,14 @@ namespace RealTime.Patches
             private static OperationHoursSettingsCheckBoxPanel WarehouseOperationHoursCheckBoxPanel;
 
             private static OperationHoursSettingsCheckBoxPanel ZonedBuildingOperationHoursCheckBoxPanel;
+
+            private static OperationHoursSettingsCheckBoxPanel ChirpXBuildingOperationHoursCheckBoxPanel;
+
+            private static OperationHoursSettingsCheckBoxPanel FestivalBuildingOperationHoursCheckBoxPanel;
+
+            private static OperationHoursSettingsCheckBoxPanel FootballBuildingOperationHoursCheckBoxPanel;
+
+            private static OperationHoursSettingsCheckBoxPanel VarsitySportsArenaBuildingOperationHoursCheckBoxPanel;
 
             [HarmonyPatch(typeof(BuildingWorldInfoPanel), "OnSetTarget")]
             [HarmonyPostfix]
@@ -490,6 +506,118 @@ namespace RealTime.Patches
                     ZonedBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, ZonedBuildingOperationHoursPanel);
 
                     OperationHoursUIVisibility(buildingID, ZonedBuildingOperationHoursPanel, ZonedBuildingOperationHoursCheckBoxPanel, checkBoxXposition, checkBoxYposition);
+                }
+                if (instance is ChirpXPanel)
+                {
+                    var m_chirpXPanel = GameObject.Find("(Library) ChirpXPanel").GetComponent<ChirpXPanel>();
+                    var pastLaunchesPanel = m_chirpXPanel.Find("Panel PastLaunches").GetComponent<UIPanel>();
+                    if (pastLaunchesPanel == null)
+                    {
+                        return;
+                    }
+
+                    if (ChirpXBuildingOperationHoursPanel == null)
+                    {
+                        ChirpXBuildingOperationHoursPanel = m_chirpXPanel.component.AddUIComponent<BuildingOperationHoursPanel>();
+                    }
+
+                    if (ChirpXBuildingOperationHoursCheckBoxPanel == null)
+                    {
+                        ChirpXBuildingOperationHoursCheckBoxPanel = m_chirpXPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                    }
+
+                    checkBoxXposition = pastLaunchesPanel.relativePosition.x + 400f;
+                    checkBoxYposition = pastLaunchesPanel.relativePosition.y + pastLaunchesPanel.height + 10f;
+                    panelHeight = 185f;
+
+                    ChirpXBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
+                    ChirpXBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, ChirpXBuildingOperationHoursPanel);
+
+                    OperationHoursUIVisibility(buildingID, ChirpXBuildingOperationHoursPanel, ChirpXBuildingOperationHoursCheckBoxPanel, checkBoxXposition, checkBoxYposition);
+                }
+                if (instance is FestivalPanel)
+                {
+                    var m_festivalPanel = GameObject.Find("(Library) FestivalPanel").GetComponent<FestivalPanel>();
+                    var expenses = m_festivalPanel.Find("Expenses").GetComponent<UISlicedSprite>();
+                    if (expenses == null)
+                    {
+                        return;
+                    }
+
+                    if (FestivalBuildingOperationHoursPanel == null)
+                    {
+                        FestivalBuildingOperationHoursPanel = m_festivalPanel.component.AddUIComponent<BuildingOperationHoursPanel>();
+                    }
+
+                    if (FestivalBuildingOperationHoursCheckBoxPanel == null)
+                    {
+                        FestivalBuildingOperationHoursCheckBoxPanel = m_festivalPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                    }
+
+                    checkBoxXposition = expenses.relativePosition.x + 340f;
+                    checkBoxYposition = expenses.relativePosition.y + 40f;
+                    panelHeight = 185f;
+
+                    FestivalBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
+                    FestivalBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, FestivalBuildingOperationHoursPanel);
+
+                    OperationHoursUIVisibility(buildingID, FestivalBuildingOperationHoursPanel, FestivalBuildingOperationHoursCheckBoxPanel, checkBoxXposition, checkBoxYposition);
+                }
+                if (instance is FootballPanel)
+                {
+                    var m_footballPanel = GameObject.Find("(Library) FootballPanel").GetComponent<FootballPanel>();
+                    var expenses = m_footballPanel.Find("Expenses").GetComponent<UISlicedSprite>();
+                    if (expenses == null)
+                    {
+                        return;
+                    }
+
+                    if (FootballBuildingOperationHoursPanel == null)
+                    {
+                        FootballBuildingOperationHoursPanel = m_footballPanel.component.AddUIComponent<BuildingOperationHoursPanel>();
+                    }
+
+                    if (FootballBuildingOperationHoursCheckBoxPanel == null)
+                    {
+                        FootballBuildingOperationHoursCheckBoxPanel = m_footballPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                    }
+
+                    checkBoxXposition = expenses.relativePosition.x + 340f;
+                    checkBoxYposition = expenses.relativePosition.y + 40f;
+                    panelHeight = 185f;
+
+                    FootballBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
+                    FootballBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, FootballBuildingOperationHoursPanel);
+
+                    OperationHoursUIVisibility(buildingID, FootballBuildingOperationHoursPanel, FootballBuildingOperationHoursCheckBoxPanel, checkBoxXposition, checkBoxYposition);
+                }
+                if (instance is VarsitySportsArenaPanel)
+                {
+                    var m_varietySportsArenaPanel = GameObject.Find("(Library) VarsitySportsArenaPanel").GetComponent<VarsitySportsArenaPanel>();
+                    var footerPanel = m_varietySportsArenaPanel.Find("FooterPanel").GetComponent<UIPanel>();
+                    if (footerPanel == null)
+                    {
+                        return;
+                    }
+
+                    if (VarsitySportsArenaBuildingOperationHoursPanel == null)
+                    {
+                        VarsitySportsArenaBuildingOperationHoursPanel = m_varietySportsArenaPanel.component.AddUIComponent<BuildingOperationHoursPanel>();
+                    }
+
+                    if (VarsitySportsArenaBuildingOperationHoursCheckBoxPanel == null)
+                    {
+                        VarsitySportsArenaBuildingOperationHoursCheckBoxPanel = m_varietySportsArenaPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                    }
+
+                    checkBoxXposition = 340f;
+                    checkBoxYposition = 6f;
+                    panelHeight = 185f;
+
+                    VarsitySportsArenaBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
+                    VarsitySportsArenaBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, VarsitySportsArenaBuildingOperationHoursPanel);
+
+                    OperationHoursUIVisibility(buildingID, VarsitySportsArenaBuildingOperationHoursPanel, VarsitySportsArenaBuildingOperationHoursCheckBoxPanel, checkBoxXposition, checkBoxYposition);
                 }
             }
 

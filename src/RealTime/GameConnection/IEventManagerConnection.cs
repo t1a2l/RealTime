@@ -48,10 +48,13 @@ namespace RealTime.GameConnection
         /// <returns>The AI type of the event.</returns>
         internal string GetEventAIType(ushort eventId);
 
-        /// <summary>Checks if a city event with specified ID has free capacity.</summary>
-        /// <param name="eventId">The ID of the event to check.</param>
-        /// <returns><c>true</c> if the event has free capacity; otherwise, <c>false</c>.</returns>
-        /// <returns>The AI type of the event.</returns>
+        /// <summary>Checks if a building with specified ID has free capacity for a citizen attending an event.</summary>
+        /// <param name="buildingId">The ID of the building to check.</param>
+        /// <returns><c>true</c> if the building has free capacity for a citizen attending an event; otherwise, <c>false</c>.</returns>
         internal bool HasFreeEventCapacity(ushort buildingId);
+
+        /// <summary>Cancels an upcoming event so it never starts.</summary>
+        /// <param name="eventId">The ID of the event to cancel.</param>
+        internal void CancelEvent(ushort eventId);
     }
 }

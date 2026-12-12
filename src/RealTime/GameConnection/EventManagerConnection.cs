@@ -4,6 +4,7 @@ namespace RealTime.GameConnection
 {
     using System;
     using System.Collections.Generic;
+    using System.Reflection;
     using RealTime.Events;
     using RealTime.Patches;
     using UnityEngine;
@@ -16,6 +17,10 @@ namespace RealTime.GameConnection
     {
         private readonly List<ushort> upcomingEvents = [];
         private readonly ReadOnlyList<ushort> readonlyUpcomingEvents;
+
+        private delegate void CancelEventDelegate(EventAI ai, ushort eventId, ref EventData data);
+
+        private static readonly CancelEventDelegate CancelEventCall = (CancelEventDelegate)Delegate.CreateDelegate(typeof(CancelEventDelegate), typeof(EventAI).GetMethod("Cancel", BindingFlags.Instance | BindingFlags.NonPublic));
 
         /// <summary>
         /// Initializes a new instance of the <see cref="EventManagerConnection"/> class.
@@ -213,6 +218,32 @@ namespace RealTime.GameConnection
         {
             ref var building = ref BuildingManager.instance.m_buildings.m_buffer[buildingId];
             return building.GetNotFullCitizenUnit(CitizenUnit.Flags.Visit) != 0u;
+        }
+
+        /// <summary>Cancels an upcoming event so it never starts.</summary>
+        /// <param name="eventId">The ID of the event to cancel.</param>
+        public void CancelEvent(ushort eventId)
+        {
+            if (eventId == 0 || eventId >= EventManager.instance.m_events.m_size)
+            {
+                return;
+            }
+
+            ref var eventData = ref EventManager.instance.m_events.m_buffer[eventId];
+            var ai = eventData.Info?.m_eventAI;
+            if (ai == null || eventData.Info.m_type == EventManager.EventType.AcademicYear)
+            {
+                return;
+            }
+
+            // only events that haven't started yet; ongoing events must win
+            if ((eventData.m_flags & (EventData.Flags.Preparing | EventData.Flags.Ready)) == 0
+                || (eventData.m_flags & EventData.Flags.Active) != 0)
+            {
+                return;
+            }
+
+            CancelEventCall(ai, eventId, ref eventData);
         }
     }
 }

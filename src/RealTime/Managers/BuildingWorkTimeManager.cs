@@ -30,6 +30,11 @@ namespace RealTime.Managers
         // which depend on the park area and are checked live. Cached per prefab: 0 = false, 1 = true, 2 = park gate.
         private static readonly PrefabCache ShouldHaveCache = new();
 
+        // Multi-core: check/create/migrate/apply-settings is a read-modify-write sequence on one building's entry.
+        // It runs rarely (first sight of a building or one-time migration), so one lock for the whole sequence is cheap
+        // and stops two threads from interleaving get -> edit -> set on the same WorkTime.
+        internal static readonly object WorkTimeWriteLock = new();
+
         internal static RealTimeBuildingAI RealTimeBuildingAI { get; set; }
 
         public struct WorkTime
@@ -280,9 +285,8 @@ namespace RealTime.Managers
         {
             var workTime = GetDefaultBuildingWorkTime(buildingID, buildingInfo);
 
-            BuildingsWorkTime.TryAdd(buildingID, workTime);
-
-            return workTime;
+            // Atomic: if another thread created the entry first, use that one.
+            return BuildingsWorkTime.GetOrAdd(buildingID, workTime);
         }
 
         public static bool ShouldHaveBuildingWorkTime(ushort buildingID)
@@ -335,6 +339,10 @@ namespace RealTime.Managers
             return ShouldHaveBuildingWorkTimeRest(buildingID, building, ai) ? (byte)1 : (byte)0;
         }
 
+        // Prefab-only (checked for the per-prefab cache): every check here reads building.Info only – AI type, class,
+        // level, prefab name. IsCimCareBuilding and IsAreaResidentalBuilding take buildingID but only look at
+        // m_buildings[id].Info.m_buildingAI's type, so the answer is the same for every building of the prefab.
+        // Anything that depends on the building's state, parent or area (park gates) is returned as 2 and checked live.
         private static bool ShouldHaveBuildingWorkTimeRest(ushort buildingID, Building building, PrefabAI ai)
         {
 
@@ -463,13 +471,8 @@ namespace RealTime.Managers
 
         public static WorkTime GetBuildingWorkTime(ushort buildingID) => BuildingsWorkTime.TryGetValue(buildingID, out var workTime) ? workTime : default;
 
-        public static void SetBuildingWorkTime(ushort buildingID, WorkTime workTime)
-        {
-            if (BuildingsWorkTime.TryGetValue(buildingID, out var _))
-            {
-                BuildingsWorkTime[buildingID] = workTime;
-            }
-        }
+        // Atomic: never re-adds an entry that was removed in between (building released).
+        public static void SetBuildingWorkTime(ushort buildingID, WorkTime workTime) => BuildingsWorkTime.TryUpdate(buildingID, workTime);
 
         public static void RemoveBuildingWorkTime(ushort buildingID) => BuildingsWorkTime.Remove(buildingID);
 
@@ -733,6 +736,14 @@ namespace RealTime.Managers
         }
 
         public static void BuildingWorkTimeCheck(ushort buildingID, BuildingInfo buildingInfo)
+        {
+            lock (WorkTimeWriteLock)
+            {
+                BuildingWorkTimeCheckLocked(buildingID, buildingInfo);
+            }
+        }
+
+        private static void BuildingWorkTimeCheckLocked(ushort buildingID, BuildingInfo buildingInfo)
         {
             if (BuildingWorkTimeExist(buildingID))
             {

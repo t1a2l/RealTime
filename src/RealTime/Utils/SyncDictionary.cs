@@ -79,6 +79,40 @@ namespace RealTime.Utils
             finally { rw.ExitWriteLock(); }
         }
 
+        /// <summary>Returns the existing value, or adds <paramref name="value"/> and returns it – one atomic step.</summary>
+        public TValue GetOrAdd(TKey key, TValue value)
+        {
+            rw.EnterWriteLock();
+            try
+            {
+                if (dictionary.TryGetValue(key, out var existing))
+                {
+                    return existing;
+                }
+
+                dictionary.Add(key, value);
+                return value;
+            }
+            finally { rw.ExitWriteLock(); }
+        }
+
+        /// <summary>Replaces the value only when the key still exists – one atomic step (no re-adding a removed key).</summary>
+        public bool TryUpdate(TKey key, TValue value)
+        {
+            rw.EnterWriteLock();
+            try
+            {
+                if (!dictionary.ContainsKey(key))
+                {
+                    return false;
+                }
+
+                dictionary[key] = value;
+                return true;
+            }
+            finally { rw.ExitWriteLock(); }
+        }
+
         public bool ContainsKey(TKey key)
         {
             rw.EnterReadLock();

@@ -439,25 +439,23 @@ namespace RealTime.GameConnection
         /// </returns>
         private static bool IsHotelPrefab(BuildingInfo info)
         {
-            var building = new { Info = info };
-
-            if (building.Info.m_class.m_service == ItemClass.Service.Hotel)
+            if (info.m_class.m_service == ItemClass.Service.Hotel)
             {
                 return true;
             }
 
-            if (building.Info.m_class.m_service == ItemClass.Service.Commercial && building.Info.m_class.m_subService == ItemClass.SubService.CommercialTourist
-                && Hotel_Names.Any(name => building.Info.name.Contains(name)))
+            if (info.m_class.m_service == ItemClass.Service.Commercial && info.m_class.m_subService == ItemClass.SubService.CommercialTourist
+                && Hotel_Names.Any(name => info.name.Contains(name)))
             {
                 return true;
             }
 
-            if (building.Info.m_buildingAI.GetType().Name.Contains("AirportHotelAI") || building.Info.m_buildingAI.GetType().Name.Contains("ParkHotelAI"))
+            if (info.m_buildingAI.GetType().Name.Contains("AirportHotelAI") || info.m_buildingAI.GetType().Name.Contains("ParkHotelAI"))
             {
                 return true;
             }
 
-            if (building.Info.m_buildingAI is HotelAI)
+            if (info.m_buildingAI is HotelAI)
             {
                 return true;
             }

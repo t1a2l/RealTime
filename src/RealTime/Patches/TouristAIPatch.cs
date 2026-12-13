@@ -25,7 +25,8 @@ namespace RealTime.Patches
 
         public static TimeInfo TimeInfo { get; set; }
 
-        public static ushort Chosen_Building = 0;
+        // Multi-core: only GetColor (render thread) uses this; it is UI state, not a prefix->postfix carrier. Each call reads it once into a local and writes it once.
+        public static volatile ushort Chosen_Building = 0;
 
         /// <summary>Creates a game connection object for the tourist AI class.</summary>
         /// <returns>A new <see cref="TouristAIConnection{TouristAI, Citizen}"/> object.</returns>
@@ -181,26 +182,29 @@ namespace RealTime.Patches
 
             if (infoMode == InfoManager.InfoMode.Density)
             {
-                if (Chosen_Building == 0 && WorldInfoPanel.GetCurrentInstanceID().Building == 0)
+                ushort selected = WorldInfoPanel.GetCurrentInstanceID().Building;
+                ushort chosenBuilding = Chosen_Building;
+                if (chosenBuilding == 0 && selected == 0)
                 {
                     return true;
                 }
 
-                if (WorldInfoPanel.GetCurrentInstanceID().Building != 0)
+                if (selected != 0)
                 {
-                    Chosen_Building = WorldInfoPanel.GetCurrentInstanceID().Building;
+                    chosenBuilding = selected;
+                    Chosen_Building = selected;
                 }
 
                 ushort hotel_building = Singleton<CitizenManager>.instance.m_citizens.m_buffer[data.m_citizen].m_hotelBuilding;
                 ushort visit_building = Singleton<CitizenManager>.instance.m_citizens.m_buffer[data.m_citizen].m_visitBuilding;
 
-                if (Chosen_Building == hotel_building)
+                if (chosenBuilding == hotel_building)
                 {
                     __result = Color.green;
                 }
                 else
                 {
-                    __result = Chosen_Building == visit_building ? Color.magenta : Singleton<InfoManager>.instance.m_properties.m_neutralColor;
+                    __result = chosenBuilding == visit_building ? Color.magenta : Singleton<InfoManager>.instance.m_properties.m_neutralColor;
                 }
                 return false;
             }

@@ -13,9 +13,6 @@ namespace RealTime.GameConnection
         /// <param name="citizenId">The ID of the citizen to release.</param>
         public void ReleaseCitizen(uint citizenId) => CitizenManager.instance.ReleaseCitizen(citizenId);
 
-        /// <summary>Gets the lock object for synchronizing access to the citizen's goods.</summary>
-        private static readonly object GoodsLock = new();
-
         /// <summary>Gets the ID of the building this citizen is currently moving to.</summary>
         /// <param name="instanceId">The citizen's instance ID.</param>
         /// <returns>The ID of the building the citizen is moving to, or 0 if none.</returns>
@@ -127,7 +124,7 @@ namespace RealTime.GameConnection
             }
 
             // The unit usually belongs to a shop visited by citizens simulated on different threads.
-            lock (GoodsLock)
+            lock (Core.RealTimeMod.SharedStateLock)
             {
                 CitizenManager.instance.m_units.m_buffer[unitId].m_goods += amount;
             }

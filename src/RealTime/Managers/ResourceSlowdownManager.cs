@@ -17,7 +17,7 @@ namespace RealTime.Managers
         /// Guards slowdowns applied to a park/campus/airport main building: its sub-buildings may be simulated
         /// on different threads at the same time.
         /// </summary>
-        public static readonly object MainBuildingLock = new();
+        public static object MainBuildingLock => Core.RealTimeMod.SharedStateLock;
 
         /// <summary>Marks the building as waiting for a crime dispatch. Thread-safe.</summary>
         public static void AddCrimeDispatch(ushort buildingID)

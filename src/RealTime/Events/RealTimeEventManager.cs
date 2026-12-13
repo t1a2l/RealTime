@@ -45,6 +45,13 @@ namespace RealTime.Events
 
         private readonly List<ICityEvent> finishedEvents = [];
         private readonly List<ICityEvent> activeEvents = [];
+
+        // Multi-core: citizen and building steps read the event lists (EventsToAttend, GetEventState, GetCityEvent)
+        // from worker threads while the simulation thread changes them in ProcessEvents. All list access goes
+        // through this lock; EventsToAttend is published as an immutable snapshot (copy-on-write).
+        private readonly object eventsLock = new();
+        private volatile ReadOnlyList<ICityEvent> eventsToAttendView = new([]);
+
         private DateTime lastProcessed;
         private DateTime earliestEvent;
 
@@ -85,7 +92,6 @@ namespace RealTime.Events
             eventsCache = [];
             AllEvents = new ReadOnlyList<ICityEvent>(eventsCache);
             eventsToAttend = [];
-            EventsToAttend = new ReadOnlyList<ICityEvent>(eventsToAttend);
         }
 
         /// <summary>Occurs when currently preparing, ready, ongoing, or recently finished events change.</summary>
@@ -96,19 +102,22 @@ namespace RealTime.Events
         {
             get
             {
-                eventsCache.Clear();
-                eventsCache.AddRange(finishedEvents);
-                eventsCache.AddRange(activeEvents);
-                upcomingEvents.CopyTo(eventsCache);
-                return field;
+                lock (eventsLock)
+                {
+                    eventsCache.Clear();
+                    eventsCache.AddRange(finishedEvents);
+                    eventsCache.AddRange(activeEvents);
+                    upcomingEvents.CopyTo(eventsCache);
+                    return field;
+                }
             }
         }
 
         /// <summary>
         /// Gets the events that can be attended by the citizens when they start traveling to the event
-        /// at the current game time.
+        /// at the current game time. Immutable snapshot, safe to read from any thread.
         /// </summary>
-        public IReadOnlyList<ICityEvent> EventsToAttend { get; }
+        public IReadOnlyList<ICityEvent> EventsToAttend => eventsToAttendView;
 
         /// <summary>Gets an unique ID of this storage data set.</summary>
         string IStorageData.StorageDataId => StorageDataId;
@@ -148,19 +157,22 @@ namespace RealTime.Events
                 }
             }
 
-            if (FindEventByBuildingId(activeEvents, buildingId) != null)
+            lock (eventsLock)
             {
-                return CityEventState.Ongoing;
-            }
+                if (FindEventByBuildingId(activeEvents, buildingId) != null)
+                {
+                    return CityEventState.Ongoing;
+                }
 
-            if (FindEventByBuildingId(finishedEvents, buildingId) != null)
-            {
-                return CityEventState.Finished;
-            }
+                if (FindEventByBuildingId(finishedEvents, buildingId) != null)
+                {
+                    return CityEventState.Finished;
+                }
 
-            if (upcomingEvents.FirstOrDefaultNode(e => e.BuildingId == buildingId && e.StartTime <= latestStart) != null)
-            {
-                return CityEventState.Upcoming;
+                if (upcomingEvents.FirstOrDefaultNode(e => e.BuildingId == buildingId && e.StartTime <= latestStart) != null)
+                {
+                    return CityEventState.Upcoming;
+                }
             }
 
             return CityEventState.None;
@@ -193,26 +205,29 @@ namespace RealTime.Events
                 return null;
             }
 
-            var activeEvent = FindEventByBuildingId(activeEvents, eventData.m_building);
-            if (activeEvent != null)
+            lock (eventsLock)
             {
-                return activeEvent;
-            }
-
-            if (upcomingEvents.Count == 0)
-            {
-                return null;
-            }
-
-            var upcomingEvent = upcomingEvents.First;
-            while (upcomingEvent != null)
-            {
-                if (upcomingEvent.Value.BuildingId == eventData.m_building)
+                var activeEvent = FindEventByBuildingId(activeEvents, eventData.m_building);
+                if (activeEvent != null)
                 {
-                    return upcomingEvent.Value;
+                    return activeEvent;
                 }
 
-                upcomingEvent = upcomingEvent.Next;
+                if (upcomingEvents.Count == 0)
+                {
+                    return null;
+                }
+
+                var upcomingEvent = upcomingEvents.First;
+                while (upcomingEvent != null)
+                {
+                    if (upcomingEvent.Value.BuildingId == eventData.m_building)
+                    {
+                        return upcomingEvent.Value;
+                    }
+
+                    upcomingEvent = upcomingEvent.Next;
+                }
             }
 
             return null;
@@ -223,6 +238,14 @@ namespace RealTime.Events
         /// at an interval specified by <see cref="EventProcessInterval"/>.
         /// </summary>
         public void ProcessEvents()
+        {
+            lock (eventsLock)
+            {
+                ProcessEventsLocked();
+            }
+        }
+
+        private void ProcessEventsLocked()
         {
             if (RemoveOldAndCanceledEvents())
             {
@@ -256,6 +279,14 @@ namespace RealTime.Events
         /// <summary>Reads the data set from the specified <see cref="Stream"/>.</summary>
         /// <param name="source">A <see cref="Stream"/> to read the data set from.</param>
         void IStorageData.ReadData(Stream source)
+        {
+            lock (eventsLock)
+            {
+                ReadDataLocked(source);
+            }
+        }
+
+        private void ReadDataLocked(Stream source)
         {
             finishedEvents.Clear();
             activeEvents.Clear();
@@ -300,9 +331,12 @@ namespace RealTime.Events
                 EarliestEvent = earliestEvent.Ticks,
             };
 
-            AddEventsToStorage(finishedEvents);
-            AddEventsToStorage(activeEvents);
-            AddEventsToStorage(upcomingEvents);
+            lock (eventsLock)
+            {
+                AddEventsToStorage(finishedEvents);
+                AddEventsToStorage(activeEvents);
+                AddEventsToStorage(upcomingEvents);
+            }
 
             serializer.Serialize(target, data);
 
@@ -318,8 +352,12 @@ namespace RealTime.Events
 
         public void ClearAllActiveAndUpcomingEvents()
         {
-            activeEvents.Clear();
-            upcomingEvents.Clear();
+            lock (eventsLock)
+            {
+                activeEvents.Clear();
+                upcomingEvents.Clear();
+                UpdateEventsToAttend();
+            }
         }
 
         private static ICityEvent FindEventByBuildingId(List<ICityEvent> cityEvents, ushort buildingId)
@@ -431,6 +469,33 @@ namespace RealTime.Events
 
                 upcomingEventNode = upcomingEventNode.Next;
             }
+
+            PublishEventsToAttend();
+        }
+
+        // Publishes a new immutable snapshot only when the content changed, so the hot path allocates nothing.
+        private void PublishEventsToAttend()
+        {
+            var current = eventsToAttendView;
+            if (current.Count == eventsToAttend.Count)
+            {
+                bool same = true;
+                for (int i = 0; i < eventsToAttend.Count; ++i)
+                {
+                    if (!ReferenceEquals(current[i], eventsToAttend[i]))
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+
+                if (same)
+                {
+                    return;
+                }
+            }
+
+            eventsToAttendView = new ReadOnlyList<ICityEvent>([.. eventsToAttend]);
         }
 
         private bool SynchronizeWithVanillaEvents()
@@ -637,6 +702,14 @@ namespace RealTime.Events
 
         public void AddEvent(ICityEvent ev, ushort buildingId, DateTime eventStartTime)
         {
+            lock (eventsLock)
+            {
+                AddEventLocked(ev, buildingId, eventStartTime);
+            }
+        }
+
+        private void AddEventLocked(ICityEvent ev, ushort buildingId, DateTime eventStartTime)
+        {
             ev.Configure(buildingId, buildingManager.GetBuildingName(buildingId), eventStartTime);
 
             if (ev is RealTimeCityEvent rtEvent && rtEvent.Costs != null)
@@ -656,9 +729,21 @@ namespace RealTime.Events
             Log.Debug(LogCategory.Events, timeInfo.Now, $"New manual event created for building {ev.BuildingId}, starts on {ev.StartTime}, ends on {ev.EndTime}");
         }
 
-        public LinkedList<RealTimeCityEvent> GetUpcomingEventsForBuilding(ushort buildingId) => new(upcomingEvents.OfType<RealTimeCityEvent>().Where(ev => ev.BuildingId == buildingId));
+        public LinkedList<RealTimeCityEvent> GetUpcomingEventsForBuilding(ushort buildingId)
+        {
+            lock (eventsLock)
+            {
+                return new(upcomingEvents.OfType<RealTimeCityEvent>().Where(ev => ev.BuildingId == buildingId));
+            }
+        }
 
-        public LinkedList<RealTimeCityEvent> GetPastEventsForBuilding(ushort buildingId) => new(finishedEvents.OfType<RealTimeCityEvent>().Where(ev => ev.BuildingId == buildingId));
+        public LinkedList<RealTimeCityEvent> GetPastEventsForBuilding(ushort buildingId)
+        {
+            lock (eventsLock)
+            {
+                return new(finishedEvents.OfType<RealTimeCityEvent>().Where(ev => ev.BuildingId == buildingId));
+            }
+        }
 
         public void RemoveEvent(RealTimeCityEvent cityEvent)
         {
@@ -667,7 +752,12 @@ namespace RealTime.Events
                 return;
             }
 
-            upcomingEvents.Remove(cityEvent);
+            lock (eventsLock)
+            {
+                upcomingEvents.Remove(cityEvent);
+                UpdateEventsToAttend();
+            }
+
             Log.Debug(LogCategory.Events, $"RealTime: Removed event '{cityEvent.EventName}' " + $"on building {cityEvent.BuildingId} from upcoming events.");
         }
 

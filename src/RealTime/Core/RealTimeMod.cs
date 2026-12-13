@@ -27,11 +27,21 @@ namespace RealTime.Core
     public class RealTimeMod : LoadingExtensionBase, IUserMod
     {
         /// <summary>
-        /// Declares that Real Time's patches on citizen and building simulation steps are safe to run on several threads
-        /// at once (shared dictionaries and lists are synchronized). Read by multi-core simulation mods
-        /// (e.g. Multi-Core Simulation Boost) to run those steps in parallel instead of under one global lock.
+        /// Declares that Real Time's patches on citizen and building simulation steps may run on several threads at once.
+        /// What is synchronized inside Real Time: the event lists (RealTimeEventManager, lock + copy-on-write snapshot of
+        /// EventsToAttend), the manager dictionaries (SyncDictionary, atomic GetOrAdd/AddOrUpdate for read-modify-write),
+        /// the event attendee counter (Interlocked). What Real Time cannot protect alone: game data that vanilla code also
+        /// writes without any lock (CitizenUnit.m_goods, main park/campus/airport building buffers). Real Time writes those
+        /// only under <see cref="SharedStateLock"/>; a multi-core host must set that to the lock it already uses for the
+        /// same vanilla writes (Multi-Core Simulation Boost does). Without such a host everything runs on one thread as before.
         /// </summary>
         public static readonly bool MultiCoreSafe = true;
+
+        /// <summary>
+        /// Lock taken by Real Time around writes to shared game data (shop goods, main building buffers).
+        /// A multi-core simulation mod replaces it with its own lock at load, so Real Time and vanilla writes exclude each other.
+        /// </summary>
+        public static object SharedStateLock = new();
 
         private const long WorkshopId = 3059406297;
         private const string NoWorkshopMessage = "Real Time can only run when subscribed to in Steam Workshop";

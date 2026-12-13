@@ -849,7 +849,13 @@ namespace RealTime.CustomAI
             if (!BuildingWorkTimeManager.BuildingsWorkTime.TryGetValue(buildingId, out var workTime))
             {
                 BuildingWorkTimeManager.BuildingWorkTimeCheck(buildingId, building.Info);
-                workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
+
+                // The entry can be gone again if the building was released in between; then use the default
+                // schedule for this call instead of an empty (always closed) WorkTime.
+                if (!BuildingWorkTimeManager.BuildingsWorkTime.TryGetValue(buildingId, out workTime))
+                {
+                    workTime = BuildingWorkTimeManager.GetDefaultBuildingWorkTime(buildingId, building.Info);
+                }
             }
 
             return workTime.IsWorkingAt(timeInfo.Now) || includeEventWindow && SimulationHandler.EventManager.HasOngoingOrCleanupEvent(buildingId, timeInfo.Now);
@@ -860,6 +866,15 @@ namespace RealTime.CustomAI
         /// </summary>
         /// <param name="buildingID">The building ID to update.</param>
         public void UpdateBuildingWorkTimeByPolicy(ushort buildingID)
+        {
+            // Read-modify-write of one WorkTime: same lock as BuildingWorkTimeCheck.
+            lock (BuildingWorkTimeManager.WorkTimeWriteLock)
+            {
+                UpdateBuildingWorkTimeByPolicyLocked(buildingID);
+            }
+        }
+
+        private void UpdateBuildingWorkTimeByPolicyLocked(ushort buildingID)
         {
             if (!BuildingWorkTimeManager.BuildingWorkTimeExist(buildingID))
             {
@@ -1129,63 +1144,25 @@ namespace RealTime.CustomAI
                         ref var building = ref BuildingManager.instance.m_buildings.m_buffer[buildingId];
                         var info = building.Info;
 
-                        if (info?.m_class != null && (building.m_flags & combinedFlags) == requiredFlags)
+                        if (IsSearchCandidate(info, building.m_flags, combinedFlags, requiredFlags, service, subService))
                         {
-                            var buildingService = building.Info.m_class.m_service;
-                            var buildingSubService = building.Info.m_class.m_subService;
+                            // Distance computed once and reused below.
+                            float sqrDistance = Vector3.SqrMagnitude(position - building.m_position);
 
-                            // Performance: a building beyond the search radius is rejected anyway; skip the opening-hours and
-                            // capacity checks for it – but only when those checks would not create its work time entry
-                            // (so nothing is written that the original order would have written).
-                            if (buildingService == service && (subService == ItemClass.SubService.None || buildingSubService == subService)
-                                && Vector3.SqrMagnitude(position - building.m_position) >= sqrMaxDistance
-                                && (BuildingWorkTimeManager.BuildingsWorkTime.ContainsKey(buildingId) || !BuildingWorkTimeManager.ShouldHaveBuildingWorkTime(buildingId)))
+                            // Performance: a building that is too far or of the wrong type is rejected without the opening-hours
+                            // and capacity checks – but only when IsBuildingWorking would have no side effect for it (it can
+                            // create the work time entry of the building or of its park schedule source). Same result and
+                            // same entries as checking every building.
+                            bool canSkip = sqrDistance >= sqrMaxDistance || !TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType);
+                            if (!canSkip || !SkippingHasNoSideEffect(buildingId))
                             {
-                                // too far – same result as the original code (rejected)
-                            }
-                            else if (buildingService == service && (subService == ItemClass.SubService.None || buildingSubService == subService)
-                                 && !(!TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType)
-                                     && (BuildingWorkTimeManager.BuildingsWorkTime.ContainsKey(buildingId) || !BuildingWorkTimeManager.ShouldHaveBuildingWorkTime(buildingId))))
-                            {
-                                // Performance: a building of the wrong type (e.g. a shop instead of a place to eat) is rejected before checking
-                                // opening hours and free places – when those checks would not create a new work time entry anyway. Same 
-                                bool isWorking = IsBuildingWorking(buildingId);
-                                bool remainsOpenAtRequiredTime = requiredOpenUntil == default || IsBuildingOpenAt(buildingId, requiredOpenUntil);
-                                // Free places (reads the building's citizen units) – only when the other conditions are met.
-                                bool hasCapacity = isWorking && remainsOpenAtRequiredTime && BuildingManagerConnection.BuildingCanBeVisited(buildingId);
-
-                                if (isWorking && remainsOpenAtRequiredTime && hasCapacity)
+                                if (TryAcceptCandidate(buildingId, sqrDistance, sqrMaxDistance, requiredOpenUntil, commercialBuildingType, parkBuildingType))
                                 {
-                                    float sqrDistance = Vector3.SqrMagnitude(position - building.m_position);
-                                    if (sqrDistance < sqrMaxDistance)
+                                    candidates.Add(buildingId);
+                                    if (candidates.Count >= maxCandidates)
                                     {
-                                        bool typeMatch = TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType);
-                                        if (typeMatch)
-                                        {
-                                            candidates.Add(buildingId);
-
-                                            if (candidates.Count >= maxCandidates)
-                                            {
-                                                doneScanning = true;
-                                            }
-                                        }
+                                        doneScanning = true;
                                     }
-                                    else
-                                    {
-                                        Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Too far ({Mathf.Sqrt(sqrDistance)}m).");
-                                    }
-                                }
-                                else if (isWorking && !remainsOpenAtRequiredTime)
-                                {
-                                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: closes before the meal ends at {requiredOpenUntil:dd.MM.yy HH:mm}");
-                                }
-                                else if (isWorking && !hasCapacity)
-                                {
-                                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: does not have enough capacity.");
-                                }
-                                else
-                                {
-                                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Not working.");
                                 }
                             }
                         }
@@ -1584,6 +1561,66 @@ namespace RealTime.CustomAI
                 }
             }
             return b;
+        }
+
+        private static bool IsSearchCandidate(BuildingInfo info, Building.Flags flags, Building.Flags combinedFlags, Building.Flags requiredFlags,
+            ItemClass.Service service, ItemClass.SubService subService)
+        {
+            if (info?.m_class == null || (flags & combinedFlags) != requiredFlags)
+            {
+                return false;
+            }
+
+            return info.m_class.m_service == service && (subService == ItemClass.SubService.None || info.m_class.m_subService == subService);
+        }
+
+        // True when IsBuildingWorking(buildingId) would not create any work time entry – the same order of checks:
+        // no work time needed -> nothing; park sub-building -> its schedule source; otherwise the entry must already exist.
+        private bool SkippingHasNoSideEffect(ushort buildingId, int depth = 0)
+        {
+            if (!BuildingWorkTimeManager.ShouldHaveBuildingWorkTime(buildingId))
+            {
+                return true;
+            }
+
+            ushort scheduleSourceId = GetParkScheduleSource(buildingId);
+            if (scheduleSourceId != buildingId)
+            {
+                return depth < 4 && SkippingHasNoSideEffect(scheduleSourceId, depth + 1);
+            }
+
+            return BuildingWorkTimeManager.BuildingsWorkTime.ContainsKey(buildingId);
+        }
+
+        // Opening hours, required open time, free places, distance and type – in the original order.
+        private bool TryAcceptCandidate(ushort buildingId, float sqrDistance, float sqrMaxDistance, DateTime requiredOpenUntil, CommercialBuildingType commercialBuildingType, ParkBuildingType parkBuildingType)
+        {
+            bool isWorking = IsBuildingWorking(buildingId);
+            if (!isWorking)
+            {
+                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Not working.");
+                return false;
+            }
+
+            if (requiredOpenUntil != default && !IsBuildingOpenAt(buildingId, requiredOpenUntil))
+            {
+                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: closes before the meal ends at {requiredOpenUntil:dd.MM.yy HH:mm}");
+                return false;
+            }
+
+            if (!BuildingManagerConnection.BuildingCanBeVisited(buildingId))
+            {
+                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: does not have enough capacity.");
+                return false;
+            }
+
+            if (sqrDistance >= sqrMaxDistance)
+            {
+                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Too far ({Mathf.Sqrt(sqrDistance)}m).");
+                return false;
+            }
+
+            return TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType);
         }
     }
 }

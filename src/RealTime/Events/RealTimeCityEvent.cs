@@ -48,7 +48,10 @@ namespace RealTime.Events
             AttendeesCount = attendeesCount;
         }
 
-        public int AttendeesCount { get; private set; }
+        // Multi-core: incremented from citizen threads – Interlocked on a private field instead of lock(this).
+        private int attendeesCount;
+
+        public int AttendeesCount { get => attendeesCount; private set => attendeesCount = value; }
 
         public float Revenue
         {
@@ -173,10 +176,9 @@ namespace RealTime.Events
                 int entryFee = Mathf.RoundToInt(eventTemplate.Costs.Entry * 100f);
                 Singleton<EconomyManager>.instance.AddResource(EconomyManager.Resource.PublicIncome, entryFee, buildingClass);
             }
-            lock (this)
-            {
-                AttendeesCount++;
-            }
+
+            System.Threading.Interlocked.Increment(ref attendeesCount);
+
             targetBuilding = BuildingId;
 
             return true;

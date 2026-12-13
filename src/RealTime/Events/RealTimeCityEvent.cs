@@ -173,7 +173,10 @@ namespace RealTime.Events
                 int entryFee = Mathf.RoundToInt(eventTemplate.Costs.Entry * 100f);
                 Singleton<EconomyManager>.instance.AddResource(EconomyManager.Resource.PublicIncome, entryFee, buildingClass);
             }
-            AttendeesCount++;
+            lock (this)
+            {
+                AttendeesCount++;
+            }
             targetBuilding = BuildingId;
 
             return true;

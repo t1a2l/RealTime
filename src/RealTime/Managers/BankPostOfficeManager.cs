@@ -1,13 +1,13 @@
 namespace RealTime.Managers
 {
     using System;
-    using System.Collections.Generic;
+    using RealTime.Utils;
 
     public static class BankPostOfficeVisitManager
     {
-        public static Dictionary<uint, BankVisitData> BankVisitTracker;
+        public static SyncDictionary<uint, BankVisitData> BankVisitTracker;
 
-        public static Dictionary<uint, PostOfficeVisitData> PostOfficeVisitTracker;
+        public static SyncDictionary<uint, PostOfficeVisitData> PostOfficeVisitTracker;
 
         public struct BankVisitData
         {

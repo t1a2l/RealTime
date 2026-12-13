@@ -121,8 +121,11 @@ namespace RealTime.Patches
                 multiplier = 0.08f;
             }
 
-            ResourceSlowdownManager.ApplyGarbageSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingGarbage, multiplier);
-            ResourceSlowdownManager.ApplyMailSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingMail, multiplier);
+            lock (ResourceSlowdownManager.MainBuildingLock)
+            {
+                ResourceSlowdownManager.ApplyGarbageSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingGarbage, multiplier);
+                ResourceSlowdownManager.ApplyMailSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingMail, multiplier);
+            }  
         }
 
         private static ushort GetMainBuildingId(ref Building data)
@@ -216,8 +219,11 @@ namespace RealTime.Patches
 
             ref var mainBuilding = ref Singleton<BuildingManager>.instance.m_buildings.m_buffer[__state.MainBuildingId];
 
-            ResourceSlowdownManager.ApplyGarbageSlowdown(__state.MainBuildingId, ref mainBuilding, __state.MainBuildingGarbage, 0.001f);
-            ResourceSlowdownManager.ApplyMailSlowdown(__state.MainBuildingId, ref mainBuilding, __state.MainBuildingMail, 0.001f);
+            lock (ResourceSlowdownManager.MainBuildingLock)
+            {
+                ResourceSlowdownManager.ApplyGarbageSlowdown(__state.MainBuildingId, ref mainBuilding, __state.MainBuildingGarbage, 0.001f);
+                ResourceSlowdownManager.ApplyMailSlowdown(__state.MainBuildingId, ref mainBuilding, __state.MainBuildingMail, 0.001f);
+            }
         }
     }
 }

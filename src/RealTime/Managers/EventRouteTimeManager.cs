@@ -2,11 +2,11 @@
 
 namespace RealTime.Managers
 {
-    using System.Collections.Generic;
+    using RealTime.Utils;
 
     public static class EventRouteTimeManager
     {
-        public static Dictionary<ushort, EventTimeSchedule[]> TimeSchedules;
+        public static SyncDictionary<ushort, EventTimeSchedule[]> TimeSchedules;
 
         public struct EventTimeSchedule
         {
@@ -27,7 +27,7 @@ namespace RealTime.Managers
             if (!TimeSchedules.TryGetValue(eventRouteID, out var _))
             {
                 var eventTimeSchedule = new EventTimeSchedule[6];
-                TimeSchedules.Add(eventRouteID, eventTimeSchedule);
+                TimeSchedules.TryAdd(eventRouteID, eventTimeSchedule);
                 return eventTimeSchedule;
             }
             return TimeSchedules[eventRouteID];

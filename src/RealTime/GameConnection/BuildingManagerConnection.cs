@@ -38,6 +38,8 @@ namespace RealTime.GameConnection
             "Car Park"
         ];
 
+        private static readonly PrefabCache HotelCache = new();
+
         /// <summary>Gets the class type of the building with specified ID.</summary>
         /// <param name="buildingId">The ID of the building to get the class type of.</param>
         /// <returns>
@@ -409,12 +411,35 @@ namespace RealTime.GameConnection
                 return false;
             }
 
-            var building = BuildingManager.instance.m_buildings.m_buffer[buildingId];
+            var info = BuildingManager.instance.m_buildings.m_buffer[buildingId].Info;
 
-            if(building.Info == null)
+            if (info == null)
             {
                 return false;
             }
+
+            // Performance: the answer depends only on the prefab – computed once per prefab.
+            if (HotelCache.TryGet(info, out byte cached))
+            {
+                return cached != 0;
+            }
+
+            bool result = IsHotelPrefab(info);
+            HotelCache.Set(info, result ? (byte)1 : (byte)0);
+            return result;
+        }
+
+        /// <summary>
+        /// Determines whether the building with specified info is a hotel prefab or not.
+        /// </summary>
+        /// <param name="info">The building info to check.</param>
+        /// <returns>
+        ///   <c>true</c> if the building is a hotel;
+        ///   otherwise, <c>false</c>.
+        /// </returns>
+        private static bool IsHotelPrefab(BuildingInfo info)
+        {
+            var building = new { Info = info };
 
             if (building.Info.m_class.m_service == ItemClass.Service.Hotel)
             {

@@ -3,6 +3,7 @@ namespace RealTime.CustomAI
     using System;
     using ColossalFramework;
     using RealTime.Managers;
+    using RealTime.UI;
     using SkyTools.Tools;
     using static Constants;
 
@@ -41,8 +42,14 @@ namespace RealTime.CustomAI
 
         public bool DoScheduledMeal(ref CitizenSchedule schedule, TAI instance, uint citizenId, ref TCitizen citizen)
         {
+            string citizenDesc = null;
+
             ushort currentBuilding = CitizenProxy.GetCurrentBuilding(ref citizen);
-            string citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+
+            if (Config.AdvancedLoggingMode || Config.LoggingMode)
+            {
+                citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+            }
 
             Log.Debug(LogCategory.Movement, TimeInfo.Now, $"{citizenDesc} is going to eat {schedule.ScheduledMealType}");
 

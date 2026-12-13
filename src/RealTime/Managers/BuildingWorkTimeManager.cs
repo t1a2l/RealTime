@@ -10,10 +10,11 @@ namespace RealTime.Managers
     using RealTime.Core;
     using RealTime.CustomAI;
     using RealTime.GameConnection;
+    using RealTime.Utils;
 
     public static class BuildingWorkTimeManager
     {
-        public static Dictionary<ushort, WorkTime> BuildingsWorkTime;
+        public static SyncDictionary<ushort, WorkTime> BuildingsWorkTime;
 
         public static List<WorkTimePrefab> BuildingsWorkTimePrefabs;
 
@@ -24,6 +25,10 @@ namespace RealTime.Managers
         private const float MinimumShiftHours = 1f;
 
         public const int CurrentDefaultVersion = 2;
+
+        // Performance: the result depends only on the prefab (class, AI type, prefab name), except for park gates,
+        // which depend on the park area and are checked live. Cached per prefab: 0 = false, 1 = true, 2 = park gate.
+        private static readonly PrefabCache ShouldHaveCache = new();
 
         internal static RealTimeBuildingAI RealTimeBuildingAI { get; set; }
 
@@ -275,33 +280,63 @@ namespace RealTime.Managers
         {
             var workTime = GetDefaultBuildingWorkTime(buildingID, buildingInfo);
 
-            BuildingsWorkTime.Add(buildingID, workTime);
+            BuildingsWorkTime.TryAdd(buildingID, workTime);
 
             return workTime;
         }
 
         public static bool ShouldHaveBuildingWorkTime(ushort buildingID)
         {
+            var info = Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID].Info;
+
+            if (info == null)
+            {
+                return false;
+            }
+
+            if (!ShouldHaveCache.TryGet(info, out byte cached))
+            {
+                cached = ShouldHaveBuildingWorkTimePrefab(buildingID);
+                ShouldHaveCache.Set(info, cached);
+            }
+
+            if (cached != 2)
+            {
+                return cached == 1;
+            }
+
+            var DistrictInstance = Singleton<DistrictManager>.instance;
+            byte parkId = DistrictInstance.GetPark(Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID].m_position);
+            return parkId != 0 && DistrictInstance.m_parks.m_buffer[parkId].IsPark && DistrictInstance.m_parks.m_buffer[parkId].m_mainGate == buildingID;
+        }
+
+        // The original checks (unchanged order), returning 2 for park gates instead of checking the park.
+        private static byte ShouldHaveBuildingWorkTimePrefab(ushort buildingID)
+        {
             var building = Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID];
 
             if (building.Info == null)
             {
-                return false;
+                return 0;
             }
 
             var ai = building.Info.GetAI();
 
             if(ai == null)
             {
-                return false;
+                return 0;
             }
 
             if (ai is ParkGateAI)
             {
-                var DistrictInstance = Singleton<DistrictManager>.instance;
-                byte parkId = DistrictInstance.GetPark(building.m_position);
-                return parkId != 0 && DistrictInstance.m_parks.m_buffer[parkId].IsPark && DistrictInstance.m_parks.m_buffer[parkId].m_mainGate == buildingID;
+                return 2;
             }
+
+            return ShouldHaveBuildingWorkTimeRest(buildingID, building, ai) ? (byte)1 : (byte)0;
+        }
+
+        private static bool ShouldHaveBuildingWorkTimeRest(ushort buildingID, Building building, PrefabAI ai)
+        {
 
             if (ai is DecorationBuildingAI || ai is OutsideConnectionAI || ai is WaterJunctionAI || ai is CableCarPylonAI ||
                 ai is IntersectionAI || ai is MonorailPylonAI || ai is PowerPoleAI || ai is WildlifeSpawnPointAI || ai is TsunamiBuoyAI ||

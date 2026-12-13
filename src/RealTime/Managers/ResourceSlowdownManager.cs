@@ -13,6 +13,30 @@ namespace RealTime.Managers
 
         public static readonly HashSet<ushort> PendingCrimeDispatch = [];
 
+        /// <summary>
+        /// Guards slowdowns applied to a park/campus/airport main building: its sub-buildings may be simulated
+        /// on different threads at the same time.
+        /// </summary>
+        public static readonly object MainBuildingLock = new();
+
+        /// <summary>Marks the building as waiting for a crime dispatch. Thread-safe.</summary>
+        public static void AddCrimeDispatch(ushort buildingID)
+        {
+            lock (PendingCrimeDispatch)
+            {
+                PendingCrimeDispatch.Add(buildingID);
+            }
+        }
+
+        /// <summary>Removes the building from the pending crime dispatch set. Returns true if it was there. Thread-safe.</summary>
+        public static bool TryTakeCrimeDispatch(ushort buildingID)
+        {
+            lock (PendingCrimeDispatch)
+            {
+                return PendingCrimeDispatch.Remove(buildingID);
+            }
+        }
+
         public static void ApplyGarbageSlowdown(ushort buildingID, ref Building buildingData, ushort garbageBefore, float multiplier = 1f)
         {
             ushort garbageProduced = (ushort)(buildingData.m_garbageBuffer - garbageBefore);

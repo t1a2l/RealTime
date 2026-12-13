@@ -121,7 +121,12 @@ namespace RealTime.CustomAI
                 return;
             }
 
-            string citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+            string citizenDesc = null;
+
+            if (Config.AdvancedLoggingMode || Config.LoggingMode)
+            {
+                citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+            }
 
             switch (schedule.CurrentState)
             {
@@ -137,15 +142,25 @@ namespace RealTime.CustomAI
 
             if (TimeInfo.Now < schedule.ScheduledStateTime)
             {
+                string text = null;
+
+                if (Config.AdvancedLoggingMode || Config.LoggingMode)
+                {
+                    text = $"The Citizen {citizenId} current state is {schedule.CurrentState}";
+                }
+
                 var currentLocation = CitizenProxy.GetLocation(ref citizen);
-                string text = $"The Citizen {citizenId} current state is {schedule.CurrentState}";
                 if (currentLocation != Citizen.Location.Moving && currentLocation != Citizen.Location.Home)
                 {
                     ushort buildingID = CitizenProxy.GetCurrentBuilding(ref citizen);
                     if (buildingID != 0)
                     {
                         string buildingName = Singleton<BuildingManager>.instance.m_buildings.m_buffer[buildingID].Info.name;
-                        text += $" and buildingId is {buildingID} and building name is {buildingName} and current location is {currentLocation}";
+
+                        if (Config.AdvancedLoggingMode || Config.LoggingMode)
+                        {
+                            text += $" and buildingId is {buildingID} and building name is {buildingName} and current location is {currentLocation}";
+                        }
 
                         if (buildingAI.IsBuildingWorking(buildingID) || buildingAI.IsBuildingOpeningSoon(buildingID, 1))
                         {
@@ -159,19 +174,26 @@ namespace RealTime.CustomAI
                     }
                 }
 
-                Log.Debug(LogCategory.Schedule, text);
+                if (Config.AdvancedLoggingMode || Config.LoggingMode)
+                {
+                    Log.Debug(LogCategory.Schedule, text);
+                }
                 Log.Debug(LogCategory.Schedule, TimeInfo.Now, $"The Citizen {citizenId} will excute the next activity in {schedule.ScheduledStateTime:dd.MM.yy HH:mm}");
                 return;
             }
 
-            string text2 = $"Citizen {citizenId} is in state {schedule.CurrentState} and the scheduled state is {schedule.ScheduledState} and the last scheduled state is {schedule.LastScheduledState}";
+            string text2 = null;
 
-            if (schedule.CurrentState == ResidentState.EatMeal)
+            if (Config.AdvancedLoggingMode || Config.LoggingMode)
             {
-                text2 += $" and the meal type is {schedule.CurrentMealType}";
+                text2 = $"Citizen {citizenId} is in state {schedule.CurrentState} and the scheduled state is {schedule.ScheduledState} and the last scheduled state is {schedule.LastScheduledState}";
+                if (schedule.CurrentState == ResidentState.EatMeal)
+                {
+                    text2 += $" and the meal type is {schedule.CurrentMealType}";
+                }
+                Log.Debug(LogCategory.Schedule, text2);
             }
 
-            Log.Debug(LogCategory.Schedule, text2);
             bool updated = schedule.ScheduledState != ResidentState.GoToShelter && schedule.CurrentState != ResidentState.InShelter && UpdateCitizenSchedule(ref schedule, citizenId, ref citizen);
             ExecuteCitizenSchedule(ref schedule, instance, citizenId, ref citizen, updated);
         }

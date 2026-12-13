@@ -12,17 +12,42 @@ namespace RealTime.Managers
 
         public static void Init() => HotelsList = [];
 
+        /// Hotels are checked from building simulation steps and searched by tourists, possibly on several threads.
+        private static readonly object HotelsLock = new();
+
         public static bool HotelExist(ushort buidlingId)
         {
-            int index = HotelsList.FindIndex(item => item == buidlingId);
-            return index != -1;
+            lock (HotelsLock)
+            {
+                return HotelsList.Contains(buidlingId);
+            }
         }
 
-        public static void AddHotel(ushort buidlingId) => HotelsList.Add(buidlingId);
+        public static void AddHotel(ushort buidlingId)
+        {
+            lock (HotelsLock)
+            {
+                HotelsList.Add(buidlingId);
+            }
+        }
 
-        public static void RemoveHotel(ushort buidlingId) => HotelsList.Remove(buidlingId);
+        public static void RemoveHotel(ushort buidlingId)
+        {
+            lock (HotelsLock)
+            {
+                HotelsList.Remove(buidlingId);
+            }
+        }
 
         public static ushort FindRandomHotel()
+        {
+            lock (HotelsLock)
+            {
+                return FindRandomHotelLocked();
+            }
+        }
+
+        private static ushort FindRandomHotelLocked()
         {
             if (HotelsList.Count == 0)
             {

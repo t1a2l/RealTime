@@ -19,6 +19,9 @@ namespace RealTime.Patches.BuildingAIPatches
         /// <summary>Gets or sets the custom AI object for buildings.</summary>
         public static RealTimeBuildingAI RealTimeBuildingAI { get; set; }
 
+        [System.ThreadStatic]
+        private static System.Random goodsRandom;
+
         [HarmonyPatch(typeof(CommercialBuildingAI), "SimulationStepActive")]
         [HarmonyTranspiler]
         public static IEnumerable<CodeInstruction> TranspileSimulationStepActive(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
@@ -112,7 +115,8 @@ namespace RealTime.Patches.BuildingAIPatches
             }
             if (data.m_customBuffer1 - amount > 0)
             {
-                var rnd = new System.Random();
+                // Performance: one Random per thread instead of a new one (and its 56-number table) on every call.
+                var rnd = goodsRandom ??= new System.Random(System.Threading.Thread.CurrentThread.ManagedThreadId * 7919 + System.Environment.TickCount);
                 int custom_amount = rnd.Next(1, 5);
                 data.m_customBuffer1 -= (ushort)custom_amount;
                 return false;

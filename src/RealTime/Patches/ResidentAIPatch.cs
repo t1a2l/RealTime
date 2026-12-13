@@ -33,6 +33,11 @@ namespace RealTime.Patches
 
         public static ushort Chosen_Building = 0;
 
+        /// <summary>
+        /// Performance: DLC ownership cannot change during a game – cached (the Steam call for every sick citizen, from many threads at once, was slow)
+        /// </summary>
+        private static int t = -1;
+
         /// <summary>Creates a game connection object for the resident AI class.</summary>
         /// <returns>A new <see cref="ResidentAIConnection{ResidentAI, Citizen}"/> object.</returns>
         public static ResidentAIConnection<ResidentAI, Citizen> GetResidentAIConnection()
@@ -401,7 +406,12 @@ namespace RealTime.Patches
             }
         }
 
-        // Added support for the nursing home mod which tries to patch the same function
+        /// <summary>
+        /// Added support for the nursing home mod which tries to patch the same function
+        /// </summary>
+        /// <param name="citizenID"></param>
+        /// <param name="sourceBuilding"></param>
+        /// <returns></returns>
         private static bool IsInNursingHomeAndNotTooSick(uint citizenID, ushort sourceBuilding)
         {
             if (Singleton<UnlockManager>.instance.Unlocked(ItemClass.Service.HealthCare) &&
@@ -451,13 +461,17 @@ namespace RealTime.Patches
                 }
 
                 // Add a Sick or Sick2 outgoing offer instead
-                if (SteamHelper.IsDLCOwned(SteamHelper.DLC.NaturalDisastersDLC) && (servicePolicies & DistrictPolicies.Services.HelicopterPriority) != 0)
+                if (DlcOwnershipCheck() && (servicePolicies & DistrictPolicies.Services.HelicopterPriority) != 0)
                 {
-                    instance2.m_districts.m_buffer[district].m_servicePoliciesEffect |= DistrictPolicies.Services.HelicopterPriority;
+                    // Set only when missing: the district is shared by citizens simulated on different threads.
+                    if ((instance2.m_districts.m_buffer[district].m_servicePoliciesEffect & DistrictPolicies.Services.HelicopterPriority) == 0)
+                    {
+                        instance2.m_districts.m_buffer[district].m_servicePoliciesEffect |= DistrictPolicies.Services.HelicopterPriority;
+                    }
                     offer.Active = false;
                     reason = TransferManager.TransferReason.Sick2;
                 }
-                else if (SteamHelper.IsDLCOwned(SteamHelper.DLC.NaturalDisastersDLC) && ((instance.m_buildings.m_buffer[sourceBuilding].m_flags & Building.Flags.RoadAccessFailed) != 0 || Singleton<SimulationManager>.instance.m_randomizer.Int32(20u) == 0))
+                else if (DlcOwnershipCheck() && ((instance.m_buildings.m_buffer[sourceBuilding].m_flags & Building.Flags.RoadAccessFailed) != 0 || Singleton<SimulationManager>.instance.m_randomizer.Int32(20u) == 0))
                 {
                     offer.Active = false;
                     reason = TransferManager.TransferReason.Sick2;
@@ -579,5 +593,15 @@ namespace RealTime.Patches
             }
         }
 
+        private static bool DlcOwnershipCheck()
+        {
+            int v = t;
+            if (v < 0)
+            {
+                v = SteamHelper.IsDLCOwned(SteamHelper.DLC.NaturalDisastersDLC) ? 1 : 0;
+                t = v;
+            }
+            return v == 1;
+        }
     }
 }

@@ -1,7 +1,7 @@
 namespace RealTime.Managers
 {
     using System;
-    using System.Collections.Generic;
+    using RealTime.Utils;
     using ColossalFramework.UI;
     using RealTime.CustomAI;
     using RealTime.GameConnection;
@@ -15,7 +15,7 @@ namespace RealTime.Managers
     {
         private static bool isUpdatingParkBuildingTypeDropdown;
 
-        internal static Dictionary<ushort, ParkBuildingType> ParkBuildingTypes;
+        internal static SyncDictionary<ushort, ParkBuildingType> ParkBuildingTypes;
 
         internal static void Init() => ParkBuildingTypes ??= [];
 
@@ -29,7 +29,7 @@ namespace RealTime.Managers
         {
             if (!ParkBuildingTypes.TryGetValue(buildingID, out _))
             {
-                ParkBuildingTypes.Add(buildingID, type);
+                ParkBuildingTypes.TryAdd(buildingID, type);
             }
         }
 

@@ -47,6 +47,8 @@ namespace RealTime.CustomAI
         private const int MaxBuildingGridIndex = BuildingManager.BUILDINGGRID_RESOLUTION - 1;
         private const int BuildingGridMiddle = BuildingManager.BUILDINGGRID_RESOLUTION / 2;
 
+        private static readonly PrefabCache EntertainmentNameCache = new();
+
         private int lastProcessedMinute = -1;
         private bool freezeProblemTimers;
 
@@ -173,16 +175,19 @@ namespace RealTime.CustomAI
             }
 
             var buildings = buildingsInConstruction[index];
-            buildings.RemoveWhere(IsBuildingCompletedOrMissing);
-
-            int allowedCount = GetAllowedConstructingUpradingCount(buildingManager.GeBuildingsCount());
-            bool result = buildings.Count < allowedCount;
-            if (result && buildingId != 0)
+            lock (buildings)
             {
-                buildings.Add(buildingId);
-            }
+                buildings.RemoveWhere(IsBuildingCompletedOrMissing);
 
-            return result;
+                int allowedCount = GetAllowedConstructingUpradingCount(buildingManager.GeBuildingsCount());
+                bool result = buildings.Count < allowedCount;
+                if (result && buildingId != 0)
+                {
+                    buildings.Add(buildingId);
+                }
+
+                return result;
+            }
         }
 
         /// <summary>Registers the building with specified <paramref name="buildingId"/> as being constructed or
@@ -194,19 +199,31 @@ namespace RealTime.CustomAI
             switch (buildingZone)
             {
                 case ItemClass.Service.Residential:
-                    buildingsInConstruction[0].Add(buildingId);
+                    lock (buildingsInConstruction[0])
+                    {
+                        buildingsInConstruction[0].Add(buildingId);
+                    }
                     return;
 
                 case ItemClass.Service.Commercial:
-                    buildingsInConstruction[1].Add(buildingId);
+                    lock (buildingsInConstruction[1])
+                    {
+                        buildingsInConstruction[1].Add(buildingId);
+                    }
                     return;
 
                 case ItemClass.Service.Industrial:
-                    buildingsInConstruction[2].Add(buildingId);
+                    lock (buildingsInConstruction[2])
+                    {
+                        buildingsInConstruction[2].Add(buildingId);
+                    }
                     return;
 
                 case ItemClass.Service.Office:
-                    buildingsInConstruction[3].Add(buildingId);
+                    lock (buildingsInConstruction[3])
+                    {
+                        buildingsInConstruction[3].Add(buildingId);
+                    }
                     return;
             }
         }
@@ -345,7 +362,24 @@ namespace RealTime.CustomAI
                 return buildingManager.IsRealUniqueBuilding(buildingId);
             }
 
-            string className = buildingManager.GetBuildingClassName(buildingId);
+            // Performance: the name check depends only on the prefab – computed once per prefab.
+            var info = BuildingManager.instance.m_buildings.m_buffer[buildingId].Info;
+            if (info != null && EntertainmentNameCache.TryGet(info, out byte cached))
+            {
+                return cached != 0;
+            }
+
+            bool result = IsEntertainmentName(buildingManager.GetBuildingClassName(buildingId));
+            if (info != null)
+            {
+                EntertainmentNameCache.Set(info, result ? (byte)1 : (byte)0);
+            }
+
+            return result;
+        }
+
+        private static bool IsEntertainmentName(string className)
+        {
             if (string.IsNullOrEmpty(className))
             {
                 return true;
@@ -742,9 +776,10 @@ namespace RealTime.CustomAI
                 return true;
             }
 
-            var workTime = BuildingWorkTimeManager.BuildingWorkTimeExist(buildingId)
-                            ? BuildingWorkTimeManager.GetBuildingWorkTime(buildingId)
-                            : BuildingWorkTimeManager.CreateBuildingWorkTime(buildingId, BuildingManager.instance.m_buildings.m_buffer[buildingId].Info);
+            if (!BuildingWorkTimeManager.BuildingsWorkTime.TryGetValue(buildingId, out var workTime))
+            {
+                workTime = BuildingWorkTimeManager.CreateBuildingWorkTime(buildingId, BuildingManager.instance.m_buildings.m_buffer[buildingId].Info);
+            }
 
             return workTime.IsWorkingAt(time);
         }
@@ -810,12 +845,12 @@ namespace RealTime.CustomAI
                 return IsBuildingWorking(scheduleSourceId) || SimulationHandler.EventManager.HasOngoingOrCleanupEvent(buildingId, timeInfo.Now);
             }
 
-            if (!BuildingWorkTimeManager.BuildingWorkTimeExist(buildingId))
+            // Performance: one dictionary lookup instead of two when the entry exists (same result).
+            if (!BuildingWorkTimeManager.BuildingsWorkTime.TryGetValue(buildingId, out var workTime))
             {
                 BuildingWorkTimeManager.BuildingWorkTimeCheck(buildingId, building.Info);
+                workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
             }
-
-            var workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
 
             return workTime.IsWorkingAt(timeInfo.Now) || includeEventWindow && SimulationHandler.EventManager.HasOngoingOrCleanupEvent(buildingId, timeInfo.Now);
         }
@@ -948,12 +983,24 @@ namespace RealTime.CustomAI
         /// Removes the cached policy area for a building.
         /// </summary>
         /// <param name="buildingId">The ID of the building whose cached policy area should be removed.</param>
-        public void RemovePolicyArea(ushort buildingId) => policyAreaByBuilding.Remove(buildingId);
+        public void RemovePolicyArea(ushort buildingId)
+        {
+            lock (policyAreaByBuilding)
+            {
+                policyAreaByBuilding.Remove(buildingId);
+            }
+        }
 
         /// <summary>
         /// Clears the policy area for all buildings.
         /// </summary>
-        public void ClearPolicyAreas() => policyAreaByBuilding.Clear();
+        public void ClearPolicyAreas()
+        {
+            lock (policyAreaByBuilding)
+            {
+                policyAreaByBuilding.Clear();
+            }
+        }
 
         /// <summary>
         /// Get the number of workers currently working in the specified <paramref name="buildingId"/>
@@ -1087,49 +1134,32 @@ namespace RealTime.CustomAI
                             var buildingService = building.Info.m_class.m_service;
                             var buildingSubService = building.Info.m_class.m_subService;
 
-                            if (buildingService == service && (subService == ItemClass.SubService.None || buildingSubService == subService))
+                            // Performance: a building beyond the search radius is rejected anyway; skip the opening-hours and
+                            // capacity checks for it – but only when those checks would not create its work time entry
+                            // (so nothing is written that the original order would have written).
+                            if (buildingService == service && (subService == ItemClass.SubService.None || buildingSubService == subService)
+                                && Vector3.SqrMagnitude(position - building.m_position) >= sqrMaxDistance
+                                && (BuildingWorkTimeManager.BuildingsWorkTime.ContainsKey(buildingId) || !BuildingWorkTimeManager.ShouldHaveBuildingWorkTime(buildingId)))
                             {
+                                // too far – same result as the original code (rejected)
+                            }
+                            else if (buildingService == service && (subService == ItemClass.SubService.None || buildingSubService == subService)
+                                 && !(!TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType)
+                                     && (BuildingWorkTimeManager.BuildingsWorkTime.ContainsKey(buildingId) || !BuildingWorkTimeManager.ShouldHaveBuildingWorkTime(buildingId))))
+                            {
+                                // Performance: a building of the wrong type (e.g. a shop instead of a place to eat) is rejected before checking
+                                // opening hours and free places – when those checks would not create a new work time entry anyway. Same 
                                 bool isWorking = IsBuildingWorking(buildingId);
                                 bool remainsOpenAtRequiredTime = requiredOpenUntil == default || IsBuildingOpenAt(buildingId, requiredOpenUntil);
-                                bool hasCapacity = BuildingManagerConnection.BuildingCanBeVisited(buildingId);
+                                // Free places (reads the building's citizen units) – only when the other conditions are met.
+                                bool hasCapacity = isWorking && remainsOpenAtRequiredTime && BuildingManagerConnection.BuildingCanBeVisited(buildingId);
 
                                 if (isWorking && remainsOpenAtRequiredTime && hasCapacity)
                                 {
                                     float sqrDistance = Vector3.SqrMagnitude(position - building.m_position);
                                     if (sqrDistance < sqrMaxDistance)
                                     {
-                                        bool typeMatch = true;
-
-                                        if (commercialBuildingType != CommercialBuildingType.None)
-                                        {
-                                            if (!CommercialBuildingTypesManager.CommercialBuildingTypeExist(buildingId))
-                                            {
-                                                typeMatch = false;
-                                            }
-                                            else
-                                            {
-                                                var currentCommercialBuildingType = CommercialBuildingTypesManager.GetCommercialBuildingType(buildingId);
-                                                if ((currentCommercialBuildingType & commercialBuildingType) != commercialBuildingType)
-                                                {
-                                                    typeMatch = false;
-                                                }
-                                            }
-                                        }
-                                        else if (parkBuildingType != ParkBuildingType.None)
-                                        {
-                                            if (!ParkBuildingTypesManager.ParkBuildingTypeExist(buildingId))
-                                            {
-                                                typeMatch = false;
-                                            }
-                                            else
-                                            {
-                                                var currentParkBuildingType = ParkBuildingTypesManager.GetParkBuildingType(buildingId);
-                                                if (currentParkBuildingType != parkBuildingType)
-                                                {
-                                                    typeMatch = false;
-                                                }
-                                            }
-                                        }
+                                        bool typeMatch = TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType);
                                         if (typeMatch)
                                         {
                                             candidates.Add(buildingId);
@@ -1252,6 +1282,31 @@ namespace RealTime.CustomAI
         ///   otherwise, <c>false</c>.
         /// </returns>
         public bool WeeklyCommericalDeliveries() => config.WeeklyCommericalDeliveries;
+
+        private static bool TypeMatchCheck(ushort buildingId, CommercialBuildingType commercialBuildingType, ParkBuildingType parkBuildingType)
+        {
+            if (commercialBuildingType != CommercialBuildingType.None)
+            {
+                if (!CommercialBuildingTypesManager.CommercialBuildingTypeExist(buildingId))
+                {
+                    return false;
+                }
+
+                return (CommercialBuildingTypesManager.GetCommercialBuildingType(buildingId) & commercialBuildingType) == commercialBuildingType;
+            }
+
+            if (parkBuildingType != ParkBuildingType.None)
+            {
+                if (!ParkBuildingTypesManager.ParkBuildingTypeExist(buildingId))
+                {
+                    return false;
+                }
+
+                return ParkBuildingTypesManager.GetParkBuildingType(buildingId) == parkBuildingType;
+            }
+
+            return true;
+        }
 
         private static int GetAllowedConstructingUpradingCount(int currentBuildingCount)
         {
@@ -1459,14 +1514,17 @@ namespace RealTime.CustomAI
         {
             byte currentArea = isPark ? DistrictManager.instance.GetPark(position) : DistrictManager.instance.GetDistrict(position);
 
-            if (policyAreaByBuilding.TryGetValue(buildingId, out byte previousArea) && previousArea == currentArea)
+            lock (policyAreaByBuilding)
             {
-                return;
+                if (policyAreaByBuilding.TryGetValue(buildingId, out byte previousArea) && previousArea == currentArea)
+                {
+                    return;
+                }
+
+                policyAreaByBuilding[buildingId] = currentArea;
             }
 
             UpdateBuildingWorkTimeByPolicy(buildingId);
-
-            policyAreaByBuilding[buildingId] = currentArea;
         }
 
         private ushort GetParkScheduleSource(ushort buildingId)

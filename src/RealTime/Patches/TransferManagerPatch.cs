@@ -108,7 +108,7 @@ namespace RealTime.Patches
                 || ai is MainIndustryBuildingAI
                 || ai is RaceStartBuildingAI)
             {
-                ResourceSlowdownManager.PendingCrimeDispatch.Add(buildingId);
+                ResourceSlowdownManager.AddCrimeDispatch(buildingId);
                 return true;
             }
             return false;

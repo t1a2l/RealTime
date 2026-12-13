@@ -22,11 +22,15 @@ namespace RealTime.Patches.BuildingAIPatches
         private delegate void CommonBuildingAIHandleDeadDelegate(CommonBuildingAI __instance, ushort buildingID, ref Building buildingData, ref Citizen.BehaviourData behaviour, int citizenCount);
         private static readonly CommonBuildingAIHandleDeadDelegate HandleDead = AccessTools.MethodDelegate<CommonBuildingAIHandleDeadDelegate>(typeof(CommonBuildingAI).GetMethod("HandleDead", BindingFlags.Instance | BindingFlags.NonPublic), null, false);
 
+        /// Performance: Unity's name getter allocates a new string on every call (7 checks, twice per step).
+        /// The answer depends only on the prefab, so it is computed once per prefab.
+        private static readonly GameConnection.PrefabCache CarParkCache = new();
+
         [HarmonyPatch(typeof(ParkAI), "ProduceGoods")]
         [HarmonyPrefix]
         public static bool ProduceGoodsPrefix(ParkAI __instance, ushort buildingID, ref Building buildingData, ref Building.Frame frameData, int productionRate, int finalProductionRate, ref Citizen.BehaviourData behaviour, int aliveWorkerCount, int totalWorkerCount, int workPlaceCount, int aliveVisitorCount, int totalVisitorCount, int visitPlaceCount)
         {
-            if (CarParkingBuildings.Any(s => __instance.name.Contains(s)))
+            if (IsCarPark(__instance))
             {
                 BaseProduceGoods(__instance, buildingID, ref buildingData, ref frameData, productionRate, finalProductionRate, ref behaviour, aliveWorkerCount, totalWorkerCount, workPlaceCount, aliveVisitorCount, totalVisitorCount, visitPlaceCount);
                 GetMaintenanceLevel(buildingID, ref buildingData, out int current, out int max);
@@ -69,7 +73,7 @@ namespace RealTime.Patches.BuildingAIPatches
         [HarmonyPostfix]
         public static void ProduceGoodsPostfix(ParkAI __instance, ushort buildingID, ref Building buildingData, ref Building.Frame frameData, int productionRate, int finalProductionRate, ref Citizen.BehaviourData behaviour, int aliveWorkerCount, int totalWorkerCount, int workPlaceCount, int aliveVisitorCount, int totalVisitorCount, int visitPlaceCount)
         {
-            if (CarParkingBuildings.Any(s => __instance.name.Contains(s)))
+            if (IsCarPark(__instance))
             {
                 return;
             }
@@ -144,6 +148,23 @@ namespace RealTime.Patches.BuildingAIPatches
         {
             current = data.m_workerProblemTimer << 8 | data.m_taxProblemTimer;
             max = 3000;
+        }
+
+        private static bool IsCarPark(ParkAI ai)
+        {
+            var info = ai.m_info;
+            if (info != null && CarParkCache.TryGet(info, out byte cached))
+            {
+                return cached != 0;
+            }
+
+            bool result = CarParkingBuildings.Any(s => ai.name.Contains(s));
+            if (info != null)
+            {
+                CarParkCache.Set(info, result ? (byte)1 : (byte)0);
+            }
+
+            return result;
         }
     }
 }

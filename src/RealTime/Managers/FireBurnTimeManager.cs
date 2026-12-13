@@ -3,12 +3,12 @@
 namespace RealTime.Managers
 {
     using System;
-    using System.Collections.Generic;
+    using RealTime.Utils;
     using RealTime.Simulation;
 
     public static class FireBurnTimeManager
     {
-        public static Dictionary<ushort, BurnTime> FireBurnTime;
+        public static SyncDictionary<ushort, BurnTime> FireBurnTime;
 
         public struct BurnTime
         {
@@ -36,7 +36,7 @@ namespace RealTime.Managers
                     StartTime = timeInfo.CurrentHour,
                     Duration = burnDuration
                 };
-                FireBurnTime.Add(buildingID, burnTime);
+                FireBurnTime.TryAdd(buildingID, burnTime);
             }
         }
 

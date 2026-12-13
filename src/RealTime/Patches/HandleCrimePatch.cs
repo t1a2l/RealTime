@@ -124,7 +124,10 @@ namespace RealTime.Patches
                 multiplier = 0.02f;
             }
 
-            ResourceSlowdownManager.ApplyCrimeSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingCrime, multiplier);
+            lock (ResourceSlowdownManager.MainBuildingLock)
+            {
+                ResourceSlowdownManager.ApplyCrimeSlowdown(__state.MainBuildingId, ref mainBuildingData, __state.MainBuildingCrime, multiplier);
+            }
         }
 
         private static ushort GetMainBuildingId(ref Building data)
@@ -165,9 +168,8 @@ namespace RealTime.Patches
 
         private static void AddCrimeOffer(ushort buildingID, ref Building data, int citizenCount)
         {
-            if (citizenCount != 0 && data.m_crimeBuffer > citizenCount * 25 && ResourceSlowdownManager.PendingCrimeDispatch.Contains(buildingID))
+            if (citizenCount != 0 && data.m_crimeBuffer > citizenCount * 25 && ResourceSlowdownManager.TryTakeCrimeDispatch(buildingID))
             {
-                ResourceSlowdownManager.PendingCrimeDispatch.Remove(buildingID);
                 int count = 0;
                 int cargo = 0;
                 int capacity = 0;

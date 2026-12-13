@@ -82,7 +82,12 @@ namespace RealTime.CustomAI
                 return;
             }
 
-            string citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+            string citizenDesc = null;
+
+            if (Config.AdvancedLoggingMode || Config.LoggingMode)
+            {
+                citizenDesc = GetCitizenDesc(citizenId, ref citizen);
+            }
 
             if (residentAI.StartMoving(instance, citizenId, ref citizen, currentBuilding, schedule.SchoolBuilding))
             {

@@ -2,13 +2,13 @@
 
 namespace RealTime.Managers
 {
-    using System.Collections.Generic;
+    using RealTime.Utils;
     using RealTime.GameConnection;
     using SkyTools.Tools;
 
     internal static class AcademicYearManager
     {
-        public static Dictionary<ushort, AcademicYearData> MainCampusBuildingsList;
+        public static SyncDictionary<ushort, AcademicYearData> MainCampusBuildingsList;
 
         public struct AcademicYearData
         {
@@ -38,7 +38,7 @@ namespace RealTime.Managers
                 IsFirstAcademicYear = true
             };
             
-            MainCampusBuildingsList.Add(buildingID, academicYearData);
+            MainCampusBuildingsList.TryAdd(buildingID, academicYearData);
         }
 
         public static void CreateAcademicYearDataExistingCampus(ushort buildingID)
@@ -52,7 +52,7 @@ namespace RealTime.Managers
                 IsFirstAcademicYear = false
             };
 
-            MainCampusBuildingsList.Add(buildingID, academicYearData);
+            MainCampusBuildingsList.TryAdd(buildingID, academicYearData);
         }
 
         public static void SetAcademicYearData(ushort buildingID, AcademicYearData academicYearData) => MainCampusBuildingsList[buildingID] = academicYearData;

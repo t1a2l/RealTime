@@ -26,6 +26,13 @@ namespace RealTime.Core
     /// <summary>The main class of the Real Time mod.</summary>
     public class RealTimeMod : LoadingExtensionBase, IUserMod
     {
+        /// <summary>
+        /// Declares that Real Time's patches on citizen and building simulation steps are safe to run on several threads
+        /// at once (shared dictionaries and lists are synchronized). Read by multi-core simulation mods
+        /// (e.g. Multi-Core Simulation Boost) to run those steps in parallel instead of under one global lock.
+        /// </summary>
+        public static readonly bool MultiCoreSafe = true;
+
         private const long WorkshopId = 3059406297;
         private const string NoWorkshopMessage = "Real Time can only run when subscribed to in Steam Workshop";
 

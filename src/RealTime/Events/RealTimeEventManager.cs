@@ -52,6 +52,17 @@ namespace RealTime.Events
         private readonly object eventsLock = new();
         private volatile ReadOnlyList<ICityEvent> eventsToAttendView = new([]);
 
+        private sealed class EventWindow
+        {
+            public ICityEvent Source;
+            public DateTime Start;       // PrepareStartTime
+            public DateTime End;         // DisorganizeEndTime
+            public ushort[] Buildings;   // main building + attendance buildings (stands)
+        }
+
+        private volatile EventWindow[] eventWindows = [];
+        private readonly List<ICityEvent> windowScratch = [];
+
         private readonly object pendingLock = new();
         private readonly HashSet<ushort> pendingRevalidation = [];
 
@@ -229,8 +240,6 @@ namespace RealTime.Events
                         upcomingEvent = upcomingEvent.Next;
                     }
                 }
-
-                PublishEventsToAttend();
             }
 
             return null;
@@ -323,6 +332,7 @@ namespace RealTime.Events
                 }
             }
 
+            PublishEventWindows();
             OnEventsChanged();
         }
 
@@ -458,24 +468,23 @@ namespace RealTime.Events
                 }
             }
 
-            if (upcomingEvents.Count == 0)
+            if (upcomingEvents.Count != 0)
             {
-                return;
-            }
-
-            var upcomingEventNode = upcomingEvents.First;
-            while (upcomingEventNode != null)
-            {
-                var upcomingEvent = upcomingEventNode.Value;
-                if (upcomingEvent.StartTime <= latestAttendTime)
+                var upcomingEventNode = upcomingEvents.First;
+                while (upcomingEventNode != null)
                 {
-                    eventsToAttend.Add(upcomingEvent);
-                }
+                    var upcomingEvent = upcomingEventNode.Value;
+                    if (upcomingEvent.StartTime <= latestAttendTime)
+                    {
+                        eventsToAttend.Add(upcomingEvent);
+                    }
 
-                upcomingEventNode = upcomingEventNode.Next;
+                    upcomingEventNode = upcomingEventNode.Next;
+                }
             }
 
             PublishEventsToAttend();
+            PublishEventWindows();
         }
 
         // Publishes a new immutable snapshot only when the content changed, so the hot path allocates nothing.
@@ -768,23 +777,17 @@ namespace RealTime.Events
 
         public bool HasOngoingOrCleanupEvent(ushort buildingId, DateTime now)
         {
-            lock (eventsLock)
+            var windows = eventWindows;
+            for (int i = 0; i < windows.Length; ++i)
             {
-                return AnyInWindow(activeEvents) || AnyInWindow(finishedEvents) || AnyInWindow(upcomingEvents);
-
-                bool AnyInWindow(IEnumerable<ICityEvent> events)
+                var w = windows[i];
+                if (now >= w.Start && now < w.End && Array.IndexOf(w.Buildings, buildingId) >= 0)
                 {
-                    foreach (var e in events)
-                    {
-                        if (now >= e.PrepareStartTime && now < e.DisorganizeEndTime && (e.BuildingId == buildingId || e.GetAttendanceBuildings().Contains(buildingId)))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
+                    return true;
                 }
             }
+
+            return false;
         }
 
         /// <summary>Queues a building whose work time changed; handled on the next ProcessEvents.</summary>
@@ -1031,5 +1034,51 @@ namespace RealTime.Events
         }
 
         private void OnEventsChanged() => EventsChanged?.Invoke(this, EventArgs.Empty);
+
+        private void PublishEventWindows()
+        {
+            windowScratch.Clear();
+            windowScratch.AddRange(activeEvents);
+            windowScratch.AddRange(finishedEvents);
+            for (var node = upcomingEvents.First; node != null; node = node.Next)
+            {
+                windowScratch.Add(node.Value);
+            }
+
+            var current = eventWindows;
+            bool same = current.Length == windowScratch.Count;
+            for (int i = 0; same && i < current.Length; ++i)
+            {
+                var e = windowScratch[i];
+                var w = current[i];
+                same = ReferenceEquals(w.Source, e) && w.Start == e.PrepareStartTime && w.End == e.DisorganizeEndTime;
+            }
+
+            if (same)
+            {
+                return;
+            }
+
+            var next = new EventWindow[windowScratch.Count];
+            for (int i = 0; i < next.Length; ++i)
+            {
+                var e = windowScratch[i];
+                var buildings = new List<ushort> { e.BuildingId };
+                foreach (ushort b in e.GetAttendanceBuildings())
+                {
+                    buildings.Add(b);
+                }
+
+                next[i] = new EventWindow
+                {
+                    Source = e,
+                    Start = e.PrepareStartTime,
+                    End = e.DisorganizeEndTime,
+                    Buildings = [.. buildings]
+                };
+            }
+
+            eventWindows = next;
+        }
     }
 }

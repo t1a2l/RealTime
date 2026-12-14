@@ -30,7 +30,6 @@ namespace RealTime.Events
         /// </returns>
         internal CityEventState GetEventState(ushort buildingId, DateTime latestStart);
 
-
         /// <summary>Gets all upcoming city events that take place in a building with the specified ID.</summary>
         /// <param name="buildingId">The ID of a building to search upcoming events for.</param>
         /// <returns>
@@ -38,5 +37,9 @@ namespace RealTime.Events
         /// in the specified building, or an empty list if none found.
         /// </returns>
         internal LinkedList<RealTimeCityEvent> GetUpcomingEventsForBuilding(ushort buildingId);
+
+        /// <summary>Queues a building whose work time changed; handled on the next ProcessEvents.</summary>
+        /// <param name="buildingId">The ID of the building whose work time changed.</param>
+        internal void RequestRevalidation(ushort buildingId);
     }
 }

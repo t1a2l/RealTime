@@ -10,6 +10,7 @@ namespace RealTime.Managers
     using RealTime.Core;
     using RealTime.CustomAI;
     using RealTime.GameConnection;
+    using RealTime.Simulation;
     using RealTime.Utils;
 
     public static class BuildingWorkTimeManager
@@ -345,7 +346,6 @@ namespace RealTime.Managers
         // Anything that depends on the building's state, parent or area (park gates) is returned as 2 and checked live.
         private static bool ShouldHaveBuildingWorkTimeRest(ushort buildingID, Building building, PrefabAI ai)
         {
-
             if (ai is DecorationBuildingAI || ai is OutsideConnectionAI || ai is WaterJunctionAI || ai is CableCarPylonAI ||
                 ai is IntersectionAI || ai is MonorailPylonAI || ai is PowerPoleAI || ai is WildlifeSpawnPointAI || ai is TsunamiBuoyAI ||
                 ai is RadioMastAI || ai is FirewatchTowerAI || ai is EarthquakeSensorAI || ai is DummyBuildingAI || ai is PowerLineAI ||
@@ -472,7 +472,13 @@ namespace RealTime.Managers
         public static WorkTime GetBuildingWorkTime(ushort buildingID) => BuildingsWorkTime.TryGetValue(buildingID, out var workTime) ? workTime : default;
 
         // Atomic: never re-adds an entry that was removed in between (building released).
-        public static void SetBuildingWorkTime(ushort buildingID, WorkTime workTime) => BuildingsWorkTime.TryUpdate(buildingID, workTime);
+        public static void SetBuildingWorkTime(ushort buildingID, WorkTime workTime)
+        {
+            if (BuildingsWorkTime.TryUpdate(buildingID, workTime))
+            {
+                SimulationHandler.EventManager?.RequestRevalidation(buildingID);
+            }
+        }
 
         public static void RemoveBuildingWorkTime(ushort buildingID) => BuildingsWorkTime.Remove(buildingID);
 

@@ -1598,29 +1598,55 @@ namespace RealTime.CustomAI
             bool isWorking = IsBuildingWorking(buildingId);
             if (!isWorking)
             {
-                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Not working.");
+                if (config.AdvancedLoggingMode)
+                {
+                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Not working.");
+                }
+
                 return false;
             }
 
             if (requiredOpenUntil != default && !IsBuildingOpenAt(buildingId, requiredOpenUntil))
             {
-                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: closes before the meal ends at {requiredOpenUntil:dd.MM.yy HH:mm}");
-                return false;
-            }
+                if (config.AdvancedLoggingMode)
+                {
+                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: closes before the meal ends at {requiredOpenUntil:dd.MM.yy HH:mm}");
+                }
 
-            if (!BuildingManagerConnection.BuildingCanBeVisited(buildingId))
-            {
-                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: does not have enough capacity.");
                 return false;
             }
 
             if (sqrDistance >= sqrMaxDistance)
             {
-                Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Too far ({Mathf.Sqrt(sqrDistance)}m).");
+                if (config.AdvancedLoggingMode)
+                {
+                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Too far ({Mathf.Sqrt(sqrDistance)}m).");
+                }
+
                 return false;
             }
 
-            return TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType);
+            if (!TypeMatchCheck(buildingId, commercialBuildingType, parkBuildingType))
+            {
+                if (config.AdvancedLoggingMode)
+                {
+                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: Type mismatch.");
+                }
+
+                return false;
+            }
+
+            if (!BuildingManagerConnection.BuildingCanBeVisited(buildingId))
+            {
+                if (config.AdvancedLoggingMode)
+                {
+                    Log.Debug(LogCategory.Advanced, timeInfo.Now, $"Building {buildingId} rejected: does not have enough capacity.");
+                }
+
+                return false;
+            }
+
+            return true;
         }
     }
 }

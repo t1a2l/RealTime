@@ -52,6 +52,9 @@ namespace RealTime.Events
         private readonly object eventsLock = new();
         private volatile ReadOnlyList<ICityEvent> eventsToAttendView = new([]);
 
+        private readonly object pendingLock = new();
+        private readonly HashSet<ushort> pendingRevalidation = [];
+
         private DateTime lastProcessed;
         private DateTime earliestEvent;
 
@@ -213,21 +216,21 @@ namespace RealTime.Events
                     return activeEvent;
                 }
 
-                if (upcomingEvents.Count == 0)
+                if (upcomingEvents.Count != 0)
                 {
-                    return null;
-                }
-
-                var upcomingEvent = upcomingEvents.First;
-                while (upcomingEvent != null)
-                {
-                    if (upcomingEvent.Value.BuildingId == eventData.m_building)
+                    var upcomingEvent = upcomingEvents.First;
+                    while (upcomingEvent != null)
                     {
-                        return upcomingEvent.Value;
-                    }
+                        if (upcomingEvent.Value.BuildingId == eventData.m_building)
+                        {
+                            return upcomingEvent.Value;
+                        }
 
-                    upcomingEvent = upcomingEvent.Next;
+                        upcomingEvent = upcomingEvent.Next;
+                    }
                 }
+
+                PublishEventsToAttend();
             }
 
             return null;
@@ -247,7 +250,9 @@ namespace RealTime.Events
 
         private void ProcessEventsLocked()
         {
-            if (RemoveOldAndCanceledEvents())
+            bool changed = ProcessPendingRevalidations();
+
+            if (RemoveOldAndCanceledEvents() || changed)
             {
                 OnEventsChanged();
             }
@@ -763,33 +768,51 @@ namespace RealTime.Events
 
         public bool HasOngoingOrCleanupEvent(ushort buildingId, DateTime now)
         {
-            return AnyInWindow(activeEvents) || AnyInWindow(finishedEvents) || AnyInWindow(upcomingEvents);
-
-            bool AnyInWindow(IEnumerable<ICityEvent> events)
+            lock (eventsLock)
             {
-                foreach (var e in events)
-                {
-                    if (now >= e.PrepareStartTime && now < e.DisorganizeEndTime && (e.BuildingId == buildingId || e.GetAttendanceBuildings().Contains(buildingId)))
-                    {
-                        return true;
-                    }
-                }
+                return AnyInWindow(activeEvents) || AnyInWindow(finishedEvents) || AnyInWindow(upcomingEvents);
 
-                return false;
+                bool AnyInWindow(IEnumerable<ICityEvent> events)
+                {
+                    foreach (var e in events)
+                    {
+                        if (now >= e.PrepareStartTime && now < e.DisorganizeEndTime && (e.BuildingId == buildingId || e.GetAttendanceBuildings().Contains(buildingId)))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
             }
         }
 
-        public void RevalidateUpcomingEvents(ushort buildingId)
+        /// <summary>Queues a building whose work time changed; handled on the next ProcessEvents.</summary>
+        /// <param name="buildingId">The ID of the building whose work time changed.</param>
+        public void RequestRevalidation(ushort buildingId)
+        {
+            if (buildingId == 0)
+            {
+                return;
+            }
+
+            lock (pendingLock)
+            {
+                pendingRevalidation.Add(buildingId);
+            }
+        }
+
+        private bool RevalidateUpcomingEventsLocked(ushort buildingId)
         {
             if (!BuildingWorkTimeManager.BuildingWorkTimeExist(buildingId))
             {
-                return;
+                return false;
             }
 
             var workTime = BuildingWorkTimeManager.GetBuildingWorkTime(buildingId);
             if (workTime.WorkDays == null || workTime.WorkShifts == null || workTime.WorkShifts.Length == 0)
             {
-                return;
+                return false;
             }
 
             bool changed = false;
@@ -801,6 +824,12 @@ namespace RealTime.Events
                 node = node.Next;
 
                 if (ev.BuildingId != buildingId || IsRaceOrParade(ev))
+                {
+                    continue;
+                }
+
+                // Preparation already started: the building is kept open for it, don't touch it.
+                if (ev.PrepareStartTime <= timeInfo.Now)
                 {
                     continue;
                 }
@@ -837,10 +866,30 @@ namespace RealTime.Events
                 }
             }
 
-            if (changed)
+            return changed;
+        }
+
+        private bool ProcessPendingRevalidations()
+        {
+            ushort[] ids;
+            lock (pendingLock)
             {
-                OnEventsChanged();
+                if (pendingRevalidation.Count == 0)
+                {
+                    return false;
+                }
+
+                ids = [.. pendingRevalidation];
+                pendingRevalidation.Clear();
             }
+
+            bool changed = false;
+            for (int i = 0; i < ids.Length; ++i)
+            {
+                changed = RevalidateUpcomingEventsLocked(ids[i]) || changed;
+            }
+
+            return changed;
         }
 
         private void InsertChronologically(ICityEvent ev)

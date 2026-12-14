@@ -528,7 +528,7 @@ namespace RealTime.Patches
 
                     checkBoxXposition = pastLaunchesPanel.relativePosition.x + 400f;
                     checkBoxYposition = pastLaunchesPanel.relativePosition.y + pastLaunchesPanel.height + 10f;
-                    panelHeight = 185f;
+                    panelHeight = 133f;
 
                     ChirpXBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
                     ChirpXBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, ChirpXBuildingOperationHoursPanel);
@@ -538,8 +538,8 @@ namespace RealTime.Patches
                 if (instance is FestivalPanel)
                 {
                     var m_festivalPanel = GameObject.Find("(Library) FestivalPanel").GetComponent<FestivalPanel>();
-                    var expenses = m_festivalPanel.Find("Expenses").GetComponent<UISlicedSprite>();
-                    if (expenses == null)
+                    var BottomButtons = m_festivalPanel.Find("BottomButtons").GetComponent<UIPanel>();
+                    if (BottomButtons == null)
                     {
                         return;
                     }
@@ -551,12 +551,12 @@ namespace RealTime.Patches
 
                     if (FestivalBuildingOperationHoursCheckBoxPanel == null)
                     {
-                        FestivalBuildingOperationHoursCheckBoxPanel = m_festivalPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                        FestivalBuildingOperationHoursCheckBoxPanel = BottomButtons.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
                     }
 
-                    checkBoxXposition = expenses.relativePosition.x + 340f;
-                    checkBoxYposition = expenses.relativePosition.y + 40f;
-                    panelHeight = 185f;
+                    checkBoxXposition = 390f;
+                    checkBoxYposition = 9f;
+                    panelHeight = 343f;
 
                     FestivalBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
                     FestivalBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, FestivalBuildingOperationHoursPanel);
@@ -584,7 +584,7 @@ namespace RealTime.Patches
 
                     checkBoxXposition = expenses.relativePosition.x + 340f;
                     checkBoxYposition = expenses.relativePosition.y + 40f;
-                    panelHeight = 185f;
+                    panelHeight = 230f;
 
                     FootballBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
                     FootballBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, FootballBuildingOperationHoursPanel);
@@ -607,12 +607,12 @@ namespace RealTime.Patches
 
                     if (VarsitySportsArenaBuildingOperationHoursCheckBoxPanel == null)
                     {
-                        VarsitySportsArenaBuildingOperationHoursCheckBoxPanel = m_varietySportsArenaPanel.component.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
+                        VarsitySportsArenaBuildingOperationHoursCheckBoxPanel = footerPanel.AddUIComponent<OperationHoursSettingsCheckBoxPanel>();
                     }
 
-                    checkBoxXposition = 340f;
-                    checkBoxYposition = 6f;
-                    panelHeight = 185f;
+                    checkBoxXposition = 390f;
+                    checkBoxYposition = 9f;
+                    panelHeight = 197f;
 
                     VarsitySportsArenaBuildingOperationHoursPanel.UpdateData(panelHeight, LocalizationProvider);
                     VarsitySportsArenaBuildingOperationHoursCheckBoxPanel.UpdateData(checkBoxXposition, checkBoxYposition, LocalizationProvider, VarsitySportsArenaBuildingOperationHoursPanel);

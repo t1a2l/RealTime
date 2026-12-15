@@ -165,6 +165,11 @@ namespace RealTime.CustomAI
                     return;
                 }
 
+                if (EventMgr.IsEventAttendanceWindow(targetBuildingId, TimeInfo.Now))
+                {
+                    return;
+                }
+
                 BuildingMgr.GetBuildingService(targetBuildingId, out var targetService, out var targetSubService);
 
                 switch (targetService)
@@ -251,10 +256,10 @@ namespace RealTime.CustomAI
                     return;
             }
 
-            var currentEvent = EventMgr.GetCityEvent(visitBuilding);
-            if (currentEvent != null && currentEvent.StartTime < TimeInfo.Now)
+            if (EventMgr.IsEventAttendanceWindow(visitBuilding, TimeInfo.Now))
             {
-                if (Random.ShouldOccur(TouristShoppingChance))
+                var currentEvent = EventMgr.GetCityEvent(visitBuilding);
+                if (currentEvent != null && currentEvent.StartTime < TimeInfo.Now && Random.ShouldOccur(TouristShoppingChance))
                 {
                     BuildingMgr.ModifyMaterialBuffer(visitBuilding, TransferManager.TransferReason.Shopping, -ShoppingGoodsAmount);
                 }

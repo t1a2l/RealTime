@@ -792,8 +792,6 @@ namespace RealTime.Events
             return false;
         }
 
-        /// <summary>Queues a building whose work time changed; handled on the next ProcessEvents.</summary>
-        /// <param name="buildingId">The ID of the building whose work time changed.</param>
         public void RequestRevalidation(ushort buildingId)
         {
             if (buildingId == 0)
@@ -805,6 +803,22 @@ namespace RealTime.Events
             {
                 pendingRevalidation.Add(buildingId);
             }
+        }
+
+        public bool IsEventAttendanceWindow(ushort buildingId, DateTime now)
+        {
+            // true from (StartTime - attendingTimeMargin) until EndTime, for the event building or its attendance buildings
+            var windows = eventWindows;
+            for (int i = 0; i < windows.Length; ++i)
+            {
+                var w = windows[i];
+                if (now >= w.Start.AddHours(-attendingTimeMargin) && now < w.End && Array.IndexOf(w.Buildings, buildingId) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool RevalidateUpcomingEventsLocked(ushort buildingId)

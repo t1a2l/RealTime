@@ -41,5 +41,18 @@ namespace RealTime.Events
         /// <summary>Queues a building whose work time changed; handled on the next ProcessEvents.</summary>
         /// <param name="buildingId">The ID of the building whose work time changed.</param>
         internal void RequestRevalidation(ushort buildingId);
+
+        /// <summary>
+        /// Determines whether the specified building is an event location (the main event building, a stand or a
+        /// secondary location such as a fan zone) while citizens can be attending that event. The window starts
+        /// shortly before the event's start time, by the attending time margin, and ends at the event's end time.
+        /// </summary>
+        /// <param name="buildingId">The ID of the building to check. It can be the event's main building or any of its attendance buildings.</param>
+        /// <param name="now">The current game time to check the window against.</param>
+        /// <returns>
+        /// <c>true</c> if the building belongs to an event and <paramref name="now"/> is within the attendance window
+        /// of that event; otherwise, <c>false</c>.
+        /// </returns>
+        internal bool IsEventAttendanceWindow(ushort buildingId, DateTime now);
     }
 }

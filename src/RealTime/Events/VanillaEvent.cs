@@ -126,18 +126,34 @@ namespace RealTime.Events
 
         /// <summary> Gets the list of building IDs that are attending this city event, including the building ID this event takes place in.</summary>
         /// <returns>A set of building IDs attending this city event.</returns>
-        public override HashSet<ushort> GetAttendanceBuildings()
-        {
-            if (_attendanceBuildings != null)
-            {
-                return _attendanceBuildings;
-            }
+        public override HashSet<ushort> GetAttendanceBuildings() => _attendanceBuildings ?? BuildAttendanceBuildings();
 
+        /// <summary> Refresh the attendance buildings.</summary>
+        public override void RefreshAttendanceBuildings() => BuildAttendanceBuildings();
+
+        private HashSet<ushort> BuildAttendanceBuildings()
+        {
             ushort routeId = BuildingManager.instance.m_buildings.m_buffer[BuildingId].m_eventRouteIndex;
             var route = EventManager.instance.m_eventRoutes.m_buffer[routeId];
 
-            _attendanceBuildings = route.m_stands != null && route.m_stands.Count > 0 ? [.. route.m_stands, BuildingId] : [BuildingId];
-            return _attendanceBuildings;
+            var set = route.m_stands != null && route.m_stands.Count > 0 ? [.. route.m_stands, BuildingId] : new HashSet<ushort> { BuildingId };
+
+            try
+            {
+                if (EventManager.instance.m_eventLocations.TryGetValue(EventId, out var locations))
+                {
+                    set.UnionWith(locations);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // a location changed while copying; the next refresh fixes it
+                return _attendanceBuildings ?? set;
+            }
+
+            _attendanceBuildings = set;
+            return set;
         }
+
     }
 }

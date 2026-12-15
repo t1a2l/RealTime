@@ -117,5 +117,10 @@ namespace RealTime.Events
         /// <summary> Gets the total duration of the city event.</summary>
         /// <returns>The total duration in hours.</returns>
         public TimeSpan TotalSpan => TimeSpan.FromHours(GetPrepareDuration() + GetDuration() + GetDisorganizeDuration());
+
+        /// <summary>Refresh attendance buildings.</summary>
+        public virtual void RefreshAttendanceBuildings()
+        {
+        }
     }
 }

@@ -276,6 +276,8 @@ namespace RealTime.Events
             lastProcessed = timeInfo.Now;
 
             Update();
+            RefreshAttendanceBuildings();
+
             if (upcomingEvents.Count >= MaximumEventsCount || !config.AreEventsEnabled)
             {
                 return;
@@ -1035,7 +1037,7 @@ namespace RealTime.Events
 
         private void OnEventsChanged() => EventsChanged?.Invoke(this, EventArgs.Empty);
 
-        private void PublishEventWindows()
+        private void PublishEventWindows(bool force = false)
         {
             windowScratch.Clear();
             windowScratch.AddRange(activeEvents);
@@ -1045,18 +1047,21 @@ namespace RealTime.Events
                 windowScratch.Add(node.Value);
             }
 
-            var current = eventWindows;
-            bool same = current.Length == windowScratch.Count;
-            for (int i = 0; same && i < current.Length; ++i)
+            if (!force)
             {
-                var e = windowScratch[i];
-                var w = current[i];
-                same = ReferenceEquals(w.Source, e) && w.Start == e.PrepareStartTime && w.End == e.DisorganizeEndTime;
-            }
+                var current = eventWindows;
+                bool same = current.Length == windowScratch.Count;
+                for (int i = 0; same && i < current.Length; ++i)
+                {
+                    var e = windowScratch[i];
+                    var w = current[i];
+                    same = ReferenceEquals(w.Source, e) && w.Start == e.PrepareStartTime && w.End == e.DisorganizeEndTime;
+                }
 
-            if (same)
-            {
-                return;
+                if (same)
+                {
+                    return;
+                }
             }
 
             var next = new EventWindow[windowScratch.Count];
@@ -1079,6 +1084,21 @@ namespace RealTime.Events
             }
 
             eventWindows = next;
+        }
+
+        private void RefreshAttendanceBuildings()
+        {
+            for (int i = 0; i < activeEvents.Count; ++i)
+            {
+                activeEvents[i].RefreshAttendanceBuildings();
+            }
+
+            for (var node = upcomingEvents.First; node != null; node = node.Next)
+            {
+                node.Value.RefreshAttendanceBuildings();
+            }
+
+            PublishEventWindows(force: true);
         }
     }
 }

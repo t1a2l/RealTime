@@ -77,5 +77,8 @@ namespace RealTime.Events
         /// <summary> Gets the total duration of the city event.</summary>
         /// <returns>The total duration in hours.</returns>
         internal TimeSpan TotalSpan { get; }
+
+        /// <summary>Refresh attendance buildings.</summary>
+        internal void RefreshAttendanceBuildings();
     }
 }

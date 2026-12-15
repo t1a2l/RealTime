@@ -424,10 +424,7 @@ namespace RealTime.CustomAI
                 case MealType.Breakfast:
                 case MealType.Lunch:
                 case MealType.Supper:
-                    if (schedule.TryMarkMealConsumedToday(schedule.ScheduledMealType))
-                    {
-                        schedule.MealsEatenOutToday++;
-                    }
+                    schedule.TryMarkMealConsumedToday(schedule.ScheduledMealType);
                     break;
 
                 case MealType.Other:

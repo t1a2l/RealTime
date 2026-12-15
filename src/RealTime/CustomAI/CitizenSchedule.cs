@@ -47,9 +47,6 @@ namespace RealTime.CustomAI
         /// <summary>The time when citizen started their last journey.</summary>
         public DateTime DepartureTime;
 
-        /// <summary>Gets the number of meals eaten out today.</summary>
-        public byte MealsEatenOutToday;
-
         /// <summary>Gets the number of tries for night visits.</summary>
         public bool TriedNightVisit;
 
@@ -130,6 +127,31 @@ namespace RealTime.CustomAI
 
         /// <summary>Gets the last scheduled visit type</summary>
         public VisitType LastScheduledVisitType { get; private set; }
+
+        /// <summary>Gets the number of meals eaten out today.</summary>
+        public readonly byte MealsEatenOutToday
+        {
+            get
+            {
+                byte count = 0;
+                if ((MealsConsumedToday & DailyMealFlags.Breakfast) != 0)
+                {
+                    count++;
+                }
+
+                if ((MealsConsumedToday & DailyMealFlags.Lunch) != 0)
+                {
+                    count++;
+                }
+
+                if ((MealsConsumedToday & DailyMealFlags.Supper) != 0)
+                {
+                    count++;
+                }
+
+                return count;
+            }
+        }
 
         /// <summary>Updates the travel time that the citizen needs to read the work building.</summary>
         /// <param name="arrivalTime">
@@ -399,6 +421,7 @@ namespace RealTime.CustomAI
         {
             MealsConsumedToday = mealsConsumedToday;
             MealHistoryDay = mealHistoryDay;
+
             SnacksEatenToday = snacksEatenToday;
             LastSnackTime = lastSnackTime;
         }
@@ -452,7 +475,7 @@ namespace RealTime.CustomAI
         /// <summary>Marks a specific meal as consumed for today.</summary>
         /// <param name="mealType">The type of meal to mark as consumed.</param>
         /// <returns>True if the meal was successfully marked as consumed; otherwise, false.</returns>
-        public bool TryMarkMealConsumedToday(MealType mealType)
+        public void TryMarkMealConsumedToday(MealType mealType)
         {
             var flag = mealType switch
             {
@@ -462,27 +485,23 @@ namespace RealTime.CustomAI
                 _ => DailyMealFlags.None,
             };
 
-            if (flag == DailyMealFlags.None ||
-                (MealsConsumedToday & flag) != DailyMealFlags.None)
+            if (flag == DailyMealFlags.None || (MealsConsumedToday & flag) != DailyMealFlags.None)
             {
-                return false;
+                return;
             }
 
             MealsConsumedToday |= flag;
-            return true;
         }
 
         /// <summary>Calculates the adjusted meal chance based on the number of meals eaten out today.</summary>
         /// <param name="baseChance">The base chance of eating out.</param>
         /// <returns>The adjusted chance of eating out.</returns>
-        public uint GetAdjustedMealChance(uint baseChance)
+        public readonly uint GetAdjustedMealChance(uint baseChance)
         {
             if (baseChance == 0)
             {
                 return 0;
             }
-
-            ResetDailyMealsIfNeeded(DateTime.Now.DayOfYear);
 
             return MealsEatenOutToday switch
             {

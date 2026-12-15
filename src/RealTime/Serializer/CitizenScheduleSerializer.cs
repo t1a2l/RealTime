@@ -10,7 +10,7 @@ namespace RealTime.Serializer
 
     public class CitizenScheduleSerializer
     {
-        private const ushort iCITIZEN_SCHEDULE_DATA_VERSION = 8;
+        private const ushort iCITIZEN_SCHEDULE_DATA_VERSION = 9;
 
         private const uint uiTUPLE_START = 0xFEFEFEFE;
         private const uint uiTUPLE_END = 0xFAFAFAFA;
@@ -190,9 +190,9 @@ namespace RealTime.Serializer
 
                     schedule.VacationDaysLeft = StorageData.ReadByte(chunkBytes, ref index);
 
-                    if (chunkVersion >= 4)
+                    if (chunkVersion >= 4 && chunkVersion < 9)
                     {
-                        schedule.MealsEatenOutToday = StorageData.ReadByte(chunkBytes, ref index);
+                        _ = StorageData.ReadByte(chunkBytes, ref index);
                     }
 
                     if (chunkVersion >= 8)
@@ -345,7 +345,6 @@ namespace RealTime.Serializer
             StorageData.WriteInt32((int)schedule.WorkStatus, Data);
             StorageData.WriteInt32((int)schedule.SchoolStatus, Data);
             StorageData.WriteByte(schedule.VacationDaysLeft, Data);
-            StorageData.WriteByte(schedule.MealsEatenOutToday, Data);
             StorageData.WriteBool(schedule.TriedNightVisit, Data);
 
             StorageData.WriteUInt16(schedule.WorkBuilding, Data);

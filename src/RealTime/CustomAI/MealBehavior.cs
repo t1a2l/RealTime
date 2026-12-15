@@ -341,6 +341,19 @@ namespace RealTime.CustomAI
             _ => 0f,
         };
 
+        /// <summary>Get the snack chance for the given citizen age group.</summary>
+        /// <param name="citizenAge">The age group of the citizen.</param>
+        /// <returns>The chance of eating a snack.</returns>
+        public uint GetSnackChance(Citizen.AgeGroup citizenAge) => citizenAge switch
+        {
+            Citizen.AgeGroup.Child => 8u,
+            Citizen.AgeGroup.Teen => 12u,
+            Citizen.AgeGroup.Young => 10u,
+            Citizen.AgeGroup.Adult => 8u,
+            Citizen.AgeGroup.Senior => 4u,
+            _ => 0u,
+        };
+
         private bool HasWorkOrSchoolMealDelayPassed(ref CitizenSchedule schedule)
         {
             float startHour;
@@ -455,16 +468,6 @@ namespace RealTime.CustomAI
             Log.Debug(LogCategory.Schedule, "  - citizen went out for a snack");
             return true;
         }
-
-        private uint GetSnackChance(Citizen.AgeGroup citizenAge) => citizenAge switch
-        {
-            Citizen.AgeGroup.Child => 8u,
-            Citizen.AgeGroup.Teen => 12u,
-            Citizen.AgeGroup.Young => 10u,
-            Citizen.AgeGroup.Adult => 8u,
-            Citizen.AgeGroup.Senior => 4u,
-            _ => 0u,
-        };
 
         private static bool IsSchoolAgeCitizen(Citizen.AgeGroup citizenAge) => citizenAge == Citizen.AgeGroup.Child || citizenAge == Citizen.AgeGroup.Teen;
     }

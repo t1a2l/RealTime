@@ -50,5 +50,10 @@ namespace RealTime.CustomAI
         /// <param name="mealType">The type of the meal.</param>
         /// <returns>The duration of the meal in hours.</returns>
         internal float GetMealDuration(MealType mealType);
+
+        /// <summary>Get the snack chance for the given citizen age group.</summary>
+        /// <param name="citizenAge">The age group of the citizen.</param>
+        /// <returns>The chance of eating a snack.</returns>
+        internal uint GetSnackChance(Citizen.AgeGroup citizenAge);
     }
 }

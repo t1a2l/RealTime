@@ -433,6 +433,7 @@ namespace RealTime.CustomAI
             {
                 workBehavior.BeginNewDay();
                 schoolBehavior.BeginNewDay();
+                mealBehavior.BeginNewDay();
                 todayWakeUp = TimeInfo.Now.Date.AddHours(Config.WakeUpHour);
             }
 
@@ -561,7 +562,6 @@ namespace RealTime.CustomAI
             schedule.SchoolBuilding = 0;
             schedule.WorkStatus = 0;
             schedule.SchoolStatus = 0;
-            schedule.MealsEatenOutToday = 0;
             schedule.VacationDaysLeft = 0;
             schedule.DepartureTime = default;
             schedule.Schedule(ResidentState.Unknown);

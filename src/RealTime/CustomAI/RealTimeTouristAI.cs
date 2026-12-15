@@ -3,6 +3,7 @@
 namespace RealTime.CustomAI
 {
     using System;
+    using System.Collections.Generic;
     using ColossalFramework;
     using ColossalFramework.Math;
     using RealTime.Config;
@@ -35,13 +36,15 @@ namespace RealTime.CustomAI
         TouristAIConnection<TAI, TCitizen> touristAI,
         IRealTimeEventManager eventManager,
         ISpareTimeBehavior spareTimeBehavior,
-        IRealTimeBuildingAI buildingAI) : RealTimeHumanAIBase<TCitizen>(config, connections, eventManager)
+        IRealTimeBuildingAI buildingAI,
+        IMealBehavior mealBehavior) : RealTimeHumanAIBase<TCitizen>(config, connections, eventManager)
         where TAI : class
         where TCitizen : struct
     {
         private readonly TouristAIConnection<TAI, TCitizen> touristAI = touristAI ?? throw new ArgumentNullException(nameof(touristAI));
         private readonly ISpareTimeBehavior spareTimeBehavior = spareTimeBehavior ?? throw new ArgumentNullException(nameof(spareTimeBehavior));
         private readonly IRealTimeBuildingAI buildingAI = buildingAI ?? throw new ArgumentNullException(nameof(buildingAI));
+        private readonly IMealBehavior mealBehavior = mealBehavior ?? throw new ArgumentNullException(nameof(mealBehavior));
 
         private enum TouristTarget
         {
@@ -56,6 +59,21 @@ namespace RealTime.CustomAI
             Food
         }
 
+        private struct TouristMealState
+        {
+            public int Day;
+            public DailyMealFlags Consumed;
+            public byte Snacks;
+            public DateTime LastSnack;
+            public ushort Building;   // current/pending meal building
+            public MealType Type;     // current/pending meal type, None when idle
+            public DateTime End;      // default = pending (not arrived yet)
+        }
+
+        private readonly Dictionary<uint, TouristMealState> touristMeals = [];
+        private int lastPurgeDay = -1;
+        private readonly List<uint> purgeBuffer = [];
+
         /// <summary>
         /// The entry method of the custom AI.
         /// </summary>
@@ -65,6 +83,8 @@ namespace RealTime.CustomAI
         /// <param name="citizen">A <typeparamref name="TCitizen"/> reference to process.</param>
         public void UpdateLocation(TAI instance, uint citizenId, ref TCitizen citizen)
         {
+            PurgeStaleMeals();
+
             if (!EnsureCitizenCanBeProcessed(citizenId, ref citizen))
             {
                 return;
@@ -72,6 +92,7 @@ namespace RealTime.CustomAI
 
             if (CitizenProxy.IsDead(ref citizen) || CitizenProxy.IsSick(ref citizen))
             {
+                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
@@ -80,6 +101,7 @@ namespace RealTime.CustomAI
             {
                 case Citizen.Location.Home:
                 case Citizen.Location.Work:
+                    touristMeals.Remove(citizenId);
                     CitizenMgr.ReleaseCitizen(citizenId);
                     break;
 
@@ -106,6 +128,7 @@ namespace RealTime.CustomAI
             {
                 if (vehicleId == 0)
                 {
+                    touristMeals.Remove(citizenId);
                     CitizenMgr.ReleaseCitizen(citizenId);
                 }
 
@@ -228,6 +251,7 @@ namespace RealTime.CustomAI
             ushort visitBuilding = CitizenProxy.GetVisitBuilding(ref citizen);
             if (visitBuilding == 0)
             {
+                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
@@ -267,6 +291,11 @@ namespace RealTime.CustomAI
                 return;
             }
 
+            if (IsEating(citizenId, visitBuilding))
+            {
+                return;
+            }
+
             if (Random.ShouldOccur(TouristEventChance) && !WeatherInfo.IsBadWeather)
             {
                 ushort eventBuildingId = 0;
@@ -297,6 +326,7 @@ namespace RealTime.CustomAI
             ushort hotelBuilding = CitizenProxy.GetHotelBuilding(ref citizen);
             if (hotelBuilding == 0)
             {
+                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
@@ -322,8 +352,21 @@ namespace RealTime.CustomAI
             var tourist_target = ConvertToTouristTarget(target);
             tourist_target = AdjustTargetToTimeAndWeather(ref citizen, tourist_target);
 
+            var age = CitizenProxy.GetAge(ref citizen);
+
             if (CurrentBuildingSupportsTarget(currentBuilding, tourist_target))
             {
+                if (tourist_target == TouristTarget.Food)
+                {
+                    PlanMealEndPreview(citizenId, age, out var stayMealType);
+                    if (stayMealType != MealType.None)
+                    {
+                        RecordPendingMeal(citizenId, currentBuilding, stayMealType);
+                        Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in building {currentBuilding} to eat {stayMealType}");
+                        return;
+                    }
+                }
+
                 Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in building {currentBuilding} for {tourist_target}");
                 return;
             }
@@ -398,14 +441,29 @@ namespace RealTime.CustomAI
                     break;
 
                 case TouristTarget.Food:
+                    var plannedEnd = PlanMealEndPreview(citizenId, age, out var mealType);
+
+                    if (mealType == MealType.None)
+                    {
+                        // no meal allowed right now (already eaten, snack limit, or failed snack roll)
+                        if (TimeInfo.IsNightTime)
+                        {
+                            goto case TouristTarget.Party;
+                        }
+
+                        goto case TouristTarget.Relaxing;
+                    }
+
+                    float searchDistance = mealType == MealType.Other ? LocalSearchDistance : LeisureSearchDistance;
+
                     ushort mealBuilding = buildingAI.FindActiveBuilding(
                         currentBuilding,
-                        LeisureSearchDistance,
+                        searchDistance,
                         ItemClass.Service.Commercial,
                         ItemClass.SubService.None,
                         CommercialBuildingType.Food,
                         ParkBuildingType.None,
-                        default,
+                        plannedEnd,
                         50);
 
                     if (mealBuilding == 0)
@@ -414,7 +472,11 @@ namespace RealTime.CustomAI
                     }
 
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} want to eat in {mealBuilding}");
-                    StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, mealBuilding);
+
+                    if (StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, mealBuilding))
+                    {
+                        RecordPendingMeal(citizenId, mealBuilding, mealType);
+                    }
                     break;
             }
         }
@@ -697,6 +759,172 @@ namespace RealTime.CustomAI
             }
 
             return false;
+        }
+
+        private TouristMealState GetMealState(uint citizenId)
+        {
+            touristMeals.TryGetValue(citizenId, out var state);
+            int today = TimeInfo.Now.DayOfYear;
+
+            if (state.Day != today)
+            {
+                // new day: reset history, but keep the current meal so a meal crossing midnight isn't cut
+                state.Day = today;
+                state.Consumed = DailyMealFlags.None;
+                state.Snacks = 0;
+                state.LastSnack = default;
+            }
+
+            return state;
+        }
+
+        private bool CanHaveMeal(ref TouristMealState state, MealType type) => type switch
+        {
+            MealType.Breakfast => (state.Consumed & DailyMealFlags.Breakfast) == 0,
+            MealType.Lunch => (state.Consumed & DailyMealFlags.Lunch) == 0,
+            MealType.Supper => (state.Consumed & DailyMealFlags.Supper) == 0,
+            MealType.Other => state.Snacks < 2 && (state.LastSnack == default || (TimeInfo.Now - state.LastSnack).TotalHours >= 4.0),
+            _ => false,
+        };
+
+        private void MarkMealConsumed(ref TouristMealState state, MealType type)
+        {
+            switch (type)
+            {
+                case MealType.Breakfast:
+                    state.Consumed |= DailyMealFlags.Breakfast;
+                    break;
+                case MealType.Lunch:
+                    state.Consumed |= DailyMealFlags.Lunch;
+                    break;
+                case MealType.Supper:
+                    state.Consumed |= DailyMealFlags.Supper;
+                    break;
+                case MealType.Other:
+                    state.Snacks++;
+                    state.LastSnack = TimeInfo.Now;
+                    break;
+            }
+        }
+
+        // Pure: decides type and planned end. Writes nothing. default end = no meal.
+        private DateTime PlanMealEndPreview(uint citizenId, Citizen.AgeGroup age, out MealType mealType)
+        {
+            mealBehavior.GetMealDataByTimeOfDay(TimeInfo.CurrentHour, out mealType, out _, out _);
+
+            var state = GetMealState(citizenId);
+            if (!CanHaveMeal(ref state, mealType))
+            {
+                mealType = MealType.None;
+                return default;
+            }
+
+            if (mealType == MealType.Other && !Random.ShouldOccur(mealBehavior.GetSnackChance(age)))
+            {
+                mealType = MealType.None;
+                return default;
+            }
+
+            return TimeInfo.Now.AddHours(mealBehavior.GetMealDuration(mealType));
+        }
+
+        private void RecordPendingMeal(uint citizenId, ushort building, MealType mealType)
+        {
+            if (mealType == MealType.None)
+            {
+                return;
+            }
+
+            var state = GetMealState(citizenId);
+            state.Building = building;
+            state.Type = mealType;
+            state.End = default;
+            touristMeals[citizenId] = state;
+        }
+
+        private bool IsEating(uint citizenId, ushort visitBuilding)
+        {
+            if (!touristMeals.TryGetValue(citizenId, out _))
+            {
+                return false;
+            }
+
+            var state = GetMealState(citizenId);
+            if (state.Type == MealType.None || state.Building != visitBuilding)
+            {
+                return false;
+            }
+
+            if (!CurrentBuildingSupportsTarget(visitBuilding, TouristTarget.Food))
+            {
+                ClearCurrentMeal(citizenId, ref state);
+                return false;
+            }
+
+            if (state.End == default)
+            {
+                // arrived: start the meal and count it now, like MarkScheduledMealStarted
+                if (!CanHaveMeal(ref state, state.Type))
+                {
+                    ClearCurrentMeal(citizenId, ref state);
+                    return false;
+                }
+
+                MarkMealConsumed(ref state, state.Type);
+                state.End = TimeInfo.Now.AddHours(mealBehavior.GetMealDuration(state.Type));
+                touristMeals[citizenId] = state;
+                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {citizenId} started eating {state.Type}, will finish at {state.End:dd.MM.yy HH:mm}");
+                return true;
+            }
+
+            if (TimeInfo.Now < state.End)
+            {
+                touristMeals[citizenId] = state;
+                return true;
+            }
+
+            ClearCurrentMeal(citizenId, ref state);
+            return false;
+        }
+
+        private void ClearCurrentMeal(uint citizenId, ref TouristMealState state)
+        {
+            state.Building = 0;
+            state.Type = MealType.None;
+            state.End = default;
+            touristMeals[citizenId] = state;
+        }
+
+        private void PurgeStaleMeals()
+        {
+            int today = TimeInfo.Now.DayOfYear;
+            if (today == lastPurgeDay)
+            {
+                return;
+            }
+
+            lastPurgeDay = today;
+            purgeBuffer.Clear();
+
+            var now = TimeInfo.Now;
+            foreach (var pair in touristMeals)
+            {
+                var state = pair.Value;
+
+                // keep today's entries, and meals still in progress (e.g. a supper crossing midnight)
+                bool mealInProgress = state.End != default && state.End > now;
+                if (state.Day != today && !mealInProgress)
+                {
+                    purgeBuffer.Add(pair.Key);
+                }
+            }
+
+            foreach (uint citizenId in purgeBuffer)
+            {
+                touristMeals.Remove(citizenId);
+            }
+
+            purgeBuffer.Clear();
         }
     }
 }

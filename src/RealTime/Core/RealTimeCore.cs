@@ -452,7 +452,8 @@ namespace RealTime.Core
                 touristAIConnection,
                 eventManager,
                 spareTimeBehavior,
-                realTimeBuildingAI);
+                realTimeBuildingAI,
+                mealBehavior);
 
             AcademicYearAIPatch.RealTimeBuildingAI = realTimeBuildingAI;
             AcademicYearAIPatch.TimeInfo = timeInfo;

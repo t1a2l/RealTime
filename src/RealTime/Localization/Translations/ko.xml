@@ -345,6 +345,17 @@
   <translation id="ScheduledState.GoToMeal" value="음식을 먹으러 가기" />
   <translation id="ActiveTravelState.GoToMeal" value="음식을 먹으러 가는 중" />
   <translation id="CurrentState.EatMeal" value="식사 중" />
+  <translation id="ActiveTravelState.GoToParty" value="파티에 가는 중" />
+  <translation id="CurrentState.Partying" value="파티 중" />
+  <translation id="ActiveTravelState.GoToHotel" value="호텔로 가는 중" />
+  <translation id="CurrentState.AtHotel" value="호텔에 있음" />
+  <translation id="ActiveTravelState.GoToBusinessMeeting" value="비즈니스 미팅에 가는 중" />
+  <translation id="CurrentState.InBusinessMeeting" value="비즈니스 미팅 중" />
+  <translation id="ActiveTravelState.GoToNature" value="자연을 즐기러 가는 중" />
+  <translation id="CurrentState.EnjoyingNature" value="자연을 즐기는 중" />
+  <translation id="CurrentState.LeavingCity" value="도시를 떠나는 중" />
+  <translation id="CurrentState.Evacuating" value="대피 중" />
+  <translation id="CurrentState.InTransition" value="이동 중" />
   <translation id="MealType.Breakfast" value="아침 식사" />
   <translation id="MealType.Lunch" value="점심 식사" />
   <translation id="MealType.Supper" value="저녁 식사" />

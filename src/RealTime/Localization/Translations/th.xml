@@ -345,6 +345,17 @@
   <translation id="ScheduledState.GoToMeal" value="ไปทานอาหาร" />
   <translation id="ActiveTravelState.GoToMeal" value="กำลังไปทานอาหาร" />
   <translation id="CurrentState.EatMeal" value="กำลังทานอาหาร" />
+  <translation id="ActiveTravelState.GoToParty" value="กำลังไปงานปาร์ตี้" />
+  <translation id="CurrentState.Partying" value="กำลังปาร์ตี้" />
+  <translation id="ActiveTravelState.GoToHotel" value="กำลังไปโรงแรม" />
+  <translation id="CurrentState.AtHotel" value="อยู่ที่โรงแรม" />
+  <translation id="ActiveTravelState.GoToBusinessMeeting" value="กำลังไปประชุมธุรกิจ" />
+  <translation id="CurrentState.InBusinessMeeting" value="อยู่ในการประชุมธุรกิจ" />
+  <translation id="ActiveTravelState.GoToNature" value="กำลังไปเที่ยวธรรมชาติ" />
+  <translation id="CurrentState.EnjoyingNature" value="กำลังเพลิดเพลินกับธรรมชาติ" />
+  <translation id="CurrentState.LeavingCity" value="กำลังออกจากเมือง" />
+  <translation id="CurrentState.Evacuating" value="กำลังอพยพ" />
+  <translation id="CurrentState.InTransition" value="กำลังเดินทาง" />
   <translation id="MealType.Breakfast" value="อาหารเช้า" />
   <translation id="MealType.Lunch" value="อาหารกลางวัน" />
   <translation id="MealType.Supper" value="อาหารเย็น" />

@@ -345,6 +345,17 @@
   <translation id="ScheduledState.GoToMeal" value="Idź coś zjeść" />
   <translation id="ActiveTravelState.GoToMeal" value="Idzie coś zjeść" />
   <translation id="CurrentState.EatMeal" value="Je" />
+  <translation id="ActiveTravelState.GoToParty" value="Idzie na imprezę" />
+  <translation id="CurrentState.Partying" value="Imprezuje" />
+  <translation id="ActiveTravelState.GoToHotel" value="Idzie do hotelu" />
+  <translation id="CurrentState.AtHotel" value="W hotelu" />
+  <translation id="ActiveTravelState.GoToBusinessMeeting" value="Idzie na spotkanie biznesowe" />
+  <translation id="CurrentState.InBusinessMeeting" value="Na spotkaniu biznesowym" />
+  <translation id="ActiveTravelState.GoToNature" value="Idzie na łono natury" />
+  <translation id="CurrentState.EnjoyingNature" value="Cieszy się naturą" />
+  <translation id="CurrentState.LeavingCity" value="Opuszcza miasto" />
+  <translation id="CurrentState.Evacuating" value="Ewakuuje się" />
+  <translation id="CurrentState.InTransition" value="W drodze" />
   <translation id="MealType.Breakfast" value="śniadanie" />
   <translation id="MealType.Lunch" value="lunch" />
   <translation id="MealType.Supper" value="kolacja" />

@@ -50,6 +50,9 @@ namespace RealTime.Patches
         /// <summary>Gets or sets the custom AI object for residents.</summary>
         public static RealTimeResidentAI<ResidentAI, Citizen> RealTimeResidentAI { get; set; }
 
+        /// <summary>Gets or sets the custom AI object for tourists.</summary>
+        public static RealTimeTouristAI<TouristAI, Citizen> RealTimeTouristAI { get; set; }
+
         /// <summary>Gets or sets the time adjustment simulation class instance.</summary>
         internal static TimeAdjustment TimeAdjustment { get; set; }
 
@@ -97,21 +100,71 @@ namespace RealTime.Patches
                 {
                     return;
                 }
-                if (RealTimeConfig.DebugMode && ___m_InstanceID.Type == InstanceType.Citizen && ___m_InstanceID.Citizen != 0)
+                if (___m_InstanceID.Type != InstanceType.Citizen || ___m_InstanceID.Citizen == 0)
                 {
-                    var CurrentLocation = Singleton<CitizenManager>.instance.m_citizens.m_buffer[___m_InstanceID.Citizen].CurrentLocation;
+                    return;
+                }
 
-                    var info = new StringBuilder(100);
-                    float labelHeight = 0;
-                    info.Append("CitizenId").Append(": ").Append(___m_InstanceID.Citizen);
+                uint citizenId = ___m_InstanceID.Citizen;
+                var info = new StringBuilder(100);
+                float labelHeight = 0;
+
+                if (RealTimeConfig.DebugMode)
+                {
+                    var CurrentLocation = Singleton<CitizenManager>.instance.m_citizens.m_buffer[citizenId].CurrentLocation;
+                    var touristData = TouristManager.GetTouristData(citizenId);
+
+                    info.Append("CitizenId").Append(": ").Append(citizenId);
                     info.AppendLine();
                     labelHeight += 14f;
                     info.Append("CurrentLocation").Append(": ").Append(CurrentLocation.ToString());
                     info.AppendLine();
                     labelHeight += 14f;
+                    info.Append("ActiveTravelState").Append(": ").Append(touristData.ActiveTravelState.ToString());
+                    info.AppendLine();
+                    labelHeight += 14f;
+                    info.Append("TouristState").Append(": ").Append(touristData.CurrentState.ToString());
+                    info.AppendLine();
+                    labelHeight += 14f;
+                }
 
-                    ___m_AgeWealth.text += Environment.NewLine + info;
-                    ___m_AgeWealth.height = labelHeight;
+                // "Current state" – like the resident schedule, "going to" states use the ActiveTravelState translations
+                if (RealTimeTouristAI != null && LocalizationProvider != null && RealTimeTouristAI.TryGetTouristState(citizenId, out var touristState))
+                {
+                    var state = touristState.State;
+                    bool isTravelState = state is TouristState.GoShopping or TouristState.GoToRelax or TouristState.GoToParty
+                        or TouristState.GoToHotel or TouristState.GoToBusinessMeeting or TouristState.GoToNature
+                        or TouristState.GoToMeal or TouristState.GoToShelter;
+
+                    string currentStateAction = LocalizationProvider.Translate((isTravelState ? "ActiveTravelState." : TranslationKeys.CurrentState + ".") + state);
+
+                    if ((state == TouristState.GoToMeal || state == TouristState.EatMeal) && touristState.MealType != MealType.None)
+                    {
+                        string mealType = LocalizationProvider.Translate("MealType." + touristState.MealType);
+                        if (!string.IsNullOrEmpty(mealType))
+                        {
+                            currentStateAction += " " + mealType;
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(currentStateAction))
+                    {
+                        info.Append(LocalizationProvider.Translate(TranslationKeys.CurrentState)).Append(": ").Append(currentStateAction);
+                        info.AppendLine();
+                        labelHeight += 14f;
+                    }
+                }
+
+                if (info.Length == 0)
+                {
+                    return;
+                }
+
+                ___m_AgeWealth.text += Environment.NewLine + info;
+                ___m_AgeWealth.height = labelHeight;
+
+                if (RealTimeConfig.DebugMode)
+                {
                     __instance.component.height = 180f;
                 }
             }

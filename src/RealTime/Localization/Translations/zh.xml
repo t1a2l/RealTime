@@ -345,6 +345,17 @@
   <translation id="ScheduledState.GoToMeal" value="去吃饭" />
   <translation id="ActiveTravelState.GoToMeal" value="正在去吃饭" />
   <translation id="CurrentState.EatMeal" value="吃饭中" />
+  <translation id="ActiveTravelState.GoToParty" value="正在去参加派对" />
+  <translation id="CurrentState.Partying" value="正在参加派对" />
+  <translation id="ActiveTravelState.GoToHotel" value="正在去酒店" />
+  <translation id="CurrentState.AtHotel" value="在酒店" />
+  <translation id="ActiveTravelState.GoToBusinessMeeting" value="正在去商务会议" />
+  <translation id="CurrentState.InBusinessMeeting" value="正在开商务会议" />
+  <translation id="ActiveTravelState.GoToNature" value="正在去亲近自然" />
+  <translation id="CurrentState.EnjoyingNature" value="正在享受自然" />
+  <translation id="CurrentState.LeavingCity" value="正在离开城市" />
+  <translation id="CurrentState.Evacuating" value="正在疏散" />
+  <translation id="CurrentState.InTransition" value="在路上" />
   <translation id="MealType.Breakfast" value="早餐" />
   <translation id="MealType.Lunch" value="午餐" />
   <translation id="MealType.Supper" value="晚餐" />

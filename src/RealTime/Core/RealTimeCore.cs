@@ -313,6 +313,7 @@ namespace RealTime.Core
 
             RealTimeBridge.RealTimeConfig = null;
             RealTimeBridge.TimeInfo = null;
+            RealTimeBridge.RealTimeResidentAI = null;
 
             BuildingWorkTimeManager.RealTimeBuildingAI = null;
 
@@ -516,6 +517,7 @@ namespace RealTime.Core
 
             RealTimeBridge.RealTimeConfig = config;
             RealTimeBridge.TimeInfo = timeInfo;
+            RealTimeBridge.RealTimeResidentAI = realTimeResidentAI;
 
             BuildingWorkTimeManager.RealTimeBuildingAI = realTimeBuildingAI;
 

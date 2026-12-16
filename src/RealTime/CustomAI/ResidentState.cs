@@ -53,10 +53,10 @@ namespace RealTime.CustomAI
 
         /// ----------------------------------------------------------------------------------------------------------------------
 
-        /// <summary>The citizen is having a meal in a commercial building or university cafeteria.</summary>
+        /// <summary>The citizen is going to have a meal in a commercial building or university cafeteria.</summary>     
         GoToMeal,
 
-        /// <summary>The citizen is going to have a meal in a commercial building or university cafeteria.</summary>
+        /// <summary>The citizen is having a meal in a commercial building or university cafeteria.</summary>
         EatMeal,
 
         /// <summary>The citizen is going to a leisure building or a beautification building.</summary>

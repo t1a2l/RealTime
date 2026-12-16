@@ -140,6 +140,7 @@ namespace RealTime.Core
                 HotelManager.Init();
                 CommercialBuildingTypesManager.Init();
                 ParkBuildingTypesManager.Init();
+                TouristManager.Init();
             }
             catch (Exception e)
             {
@@ -151,6 +152,7 @@ namespace RealTime.Core
                 FireBurnTimeManager.Deinit();
                 CommercialBuildingTypesManager.Deinit();
                 ParkBuildingTypesManager.Deinit();
+                TouristManager.Deinit();
             }
         }
 

@@ -3,7 +3,6 @@
 namespace RealTime.CustomAI
 {
     using System;
-    using System.Collections.Generic;
     using ColossalFramework;
     using ColossalFramework.Math;
     using RealTime.Config;
@@ -46,33 +45,38 @@ namespace RealTime.CustomAI
         private readonly IRealTimeBuildingAI buildingAI = buildingAI ?? throw new ArgumentNullException(nameof(buildingAI));
         private readonly IMealBehavior mealBehavior = mealBehavior ?? throw new ArgumentNullException(nameof(mealBehavior));
 
-        private enum TouristTarget
+        internal readonly struct TouristStateInfo(TouristState state, MealType mealType, DateTime until)
         {
-            DoNothing,
-            LeaveCity,
-            Shopping,
-            Relaxing,
-            Party,
-            Hotel,
-            BusinessAppointment,
-            VisitNature,
-            Food
+            public TouristState State { get; } = state;
+
+            public MealType MealType { get; } = mealType;
+
+            public DateTime Until { get; } = until;   // default = no end time
         }
 
-        private struct TouristMealState
+        public bool TryGetTouristState(uint citizenId, out TouristStateInfo info)
         {
-            public int Day;
-            public DailyMealFlags Consumed;
-            public byte Snacks;
-            public DateTime LastSnack;
-            public ushort Building;   // current/pending meal building
-            public MealType Type;     // current/pending meal type, None when idle
-            public DateTime End;      // default = pending (not arrived yet)
-        }
+            var touristData = TouristManager.GetTouristData(citizenId);
+            if (touristData.CurrentState == TouristState.Unknown)
+            {
+                info = default;
+                return false;
+            }
 
-        private readonly Dictionary<uint, TouristMealState> touristMeals = [];
-        private int lastPurgeDay = -1;
-        private readonly List<uint> purgeBuffer = [];
+            // on the way: report where the tourist is going, like the "going to" states
+            if (touristData.CurrentState == TouristState.InTransition && touristData.ActiveTravelState != TouristState.Unknown)
+            {
+                touristData.CurrentState = touristData.ActiveTravelState;
+            }
+
+            info = touristData.CurrentState switch
+            {
+                TouristState.GoToMeal => new TouristStateInfo(touristData.CurrentState, touristData.Type, default),
+                TouristState.EatMeal => new TouristStateInfo(touristData.CurrentState, touristData.Type, touristData.End),
+                _ => new TouristStateInfo(touristData.CurrentState, MealType.None, default),
+            };
+            return true;
+        }
 
         /// <summary>
         /// The entry method of the custom AI.
@@ -83,8 +87,6 @@ namespace RealTime.CustomAI
         /// <param name="citizen">A <typeparamref name="TCitizen"/> reference to process.</param>
         public void UpdateLocation(TAI instance, uint citizenId, ref TCitizen citizen)
         {
-            PurgeStaleMeals();
-
             if (!EnsureCitizenCanBeProcessed(citizenId, ref citizen))
             {
                 return;
@@ -92,7 +94,6 @@ namespace RealTime.CustomAI
 
             if (CitizenProxy.IsDead(ref citizen) || CitizenProxy.IsSick(ref citizen))
             {
-                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
@@ -101,7 +102,6 @@ namespace RealTime.CustomAI
             {
                 case Citizen.Location.Home:
                 case Citizen.Location.Work:
-                    touristMeals.Remove(citizenId);
                     CitizenMgr.ReleaseCitizen(citizenId);
                     break;
 
@@ -119,6 +119,88 @@ namespace RealTime.CustomAI
             }
         }
 
+        /// <summary>Notifies that a tourist has started a journey somewhere.</summary>
+        /// <param name="citizenId">The citizen ID to process.</param>
+        /// <param name="targetBuilding">The target building ID (0 if none).</param>
+        public void RegisterTouristDeparture(uint citizenId, ushort targetBuilding)
+        {
+            if (targetBuilding == 0)
+            {
+                Log.Debug(LogCategory.Movement, $"The tourist {citizenId} has no specific building target (e.g., wandering, or some special cases)");
+                return;
+            }
+
+            var touristData = TouristManager.GetTouristData(citizenId);
+            Log.Debug(LogCategory.Movement, $"The tourist {citizenId} begin travel to {touristData.ActiveTravelState} and is going to {targetBuilding}");
+            touristData.CurrentState = TouristState.InTransition;
+            TouristManager.SetTouristData(citizenId, touristData);
+        }
+
+        /// <summary>Notifies that a tourist has arrived at their destination.</summary>
+        /// <param name="citizenId">The citizen ID to process.</param>
+        /// <param name="citizen">A <typeparamref name="TCitizen"/> reference to process.</param>
+        public void RegisterTouristArrival(uint citizenId, ref TCitizen citizen)
+        {
+            var touristData = GetMealState(citizenId);
+            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"The tourist {citizenId} active travel state is {touristData.ActiveTravelState}");
+
+            switch (CitizenProxy.GetLocation(ref citizen))
+            {
+                case Citizen.Location.Hotel:
+                    touristData.CurrentState = TouristState.AtHotel;
+                    break;
+
+                case Citizen.Location.Visit:
+                    ushort visitBuilding = CitizenProxy.GetVisitBuilding(ref citizen);
+                    switch (touristData.ActiveTravelState)
+                    {
+                        case TouristState.GoShopping:
+                            touristData.CurrentState = TouristState.Shopping;
+                            break;
+
+                        case TouristState.GoToRelax:
+                            touristData.CurrentState = TouristState.Relaxing;
+                            break;
+
+                        case TouristState.GoToParty:
+                            touristData.CurrentState = TouristState.Partying;
+                            break;
+
+                        case TouristState.GoToBusinessMeeting:
+                            touristData.CurrentState = TouristState.InBusinessMeeting;
+                            break;
+
+                        case TouristState.GoToNature:
+                            touristData.CurrentState = TouristState.EnjoyingNature;
+                            break;
+
+                        case TouristState.GoToShelter when BuildingMgr.GetBuildingService(visitBuilding) == ItemClass.Service.Disaster:
+                            touristData.CurrentState = TouristState.InShelter;
+                            break;
+
+                        case TouristState.GoToMeal when touristData.Type != MealType.None && touristData.Building == visitBuilding:
+                            touristData.ActiveTravelState = TouristState.Unknown;
+                            TryStartMeal(citizenId, ref touristData);
+                            Log.Debug(LogCategory.State, TimeInfo.Now, $"Tourist {citizenId} arrived at meal building {visitBuilding}, CurrentState = {touristData.CurrentState}");
+                            return;
+
+                        default:
+                            // sent here by the game or another mod: classify by the building
+                            touristData.CurrentState = GetTouristStateByBuilding(visitBuilding);
+                            break;
+                    }
+
+                    Log.Debug(LogCategory.State, TimeInfo.Now, $"Tourist {citizenId} arrived at building {visitBuilding}, CurrentState = {touristData.CurrentState}");
+                    break;
+
+                case Citizen.Location.Moving:
+                    return;
+            }
+
+            touristData.ActiveTravelState = TouristState.Unknown;
+            TouristManager.SetTouristData(citizenId, touristData);
+        }
+
         private void ProcessMoving(TAI instance, uint citizenId, ref TCitizen citizen)
         {
             ushort instanceId = CitizenProxy.GetInstance(ref citizen);
@@ -128,7 +210,6 @@ namespace RealTime.CustomAI
             {
                 if (vehicleId == 0)
                 {
-                    touristMeals.Remove(citizenId);
                     CitizenMgr.ReleaseCitizen(citizenId);
                 }
 
@@ -139,6 +220,8 @@ namespace RealTime.CustomAI
             if (vehicleId == 0 && !isEvacuating && CitizenMgr.IsAreaEvacuating(instanceId))
             {
                 Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} was on the way, but the area evacuates. Searching for a shelter.");
+                SetTouristState(citizenId, TouristState.Evacuating);
+                SetTravelState(citizenId, TouristState.GoToShelter);
                 TransferMgr.AddOutgoingOfferFromCurrentPosition(citizenId, touristAI.GetEvacuationReason(instance, 0));
                 return;
             }
@@ -157,12 +240,12 @@ namespace RealTime.CustomAI
 
             ushort targetBuildingId = CitizenProxy.GetVisitBuilding(ref citizen);
 
-            TouristTarget target;
+            TouristState target;
             if (CitizenMgr.InstanceHasFlags(instanceId, CitizenInstance.Flags.TargetIsNode))
             {
                 if (CitizenMgr.GetTargetNode(instanceId) != 0)
                 {
-                    target = TouristTarget.Relaxing;
+                    target = TouristState.GoToRelax;
                 }
                 else
                 {
@@ -199,15 +282,15 @@ namespace RealTime.CustomAI
                 {
                     case ItemClass.Service.Tourism:
                     case ItemClass.Service.Monument:
-                        target = TouristTarget.Relaxing;
+                        target = TouristState.GoToRelax;
                         break;
 
                     case ItemClass.Service.Beautification:
-                        target = TouristTarget.VisitNature;
+                        target = TouristState.GoToNature;
                         break;
 
                     case ItemClass.Service.Office:
-                        target = TouristTarget.BusinessAppointment;
+                        target = TouristState.GoToBusinessMeeting;
                         break;
 
                     case ItemClass.Service.Commercial:
@@ -251,13 +334,14 @@ namespace RealTime.CustomAI
             ushort visitBuilding = CitizenProxy.GetVisitBuilding(ref citizen);
             if (visitBuilding == 0)
             {
-                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
 
             if (BuildingMgr.BuildingHasFlags(visitBuilding, Building.Flags.Evacuating))
             {
+                SetTouristState(citizenId, TouristState.Evacuating);
+                SetTravelState(citizenId, TouristState.GoToShelter);
                 touristAI.FindEvacuationPlace(instance, citizenId, visitBuilding, touristAI.GetEvacuationReason(instance, visitBuilding));
                 return;
             }
@@ -302,6 +386,7 @@ namespace RealTime.CustomAI
                 var cityEvent = GetEventToAttend(citizenId, ref citizen, ref eventBuildingId);
                 if (cityEvent != null && eventBuildingId != 0)
                 {
+                    SetTravelState(citizenId, TouristState.GoToRelax);
                     if(StartMovingToVisitBuilding(instance, citizenId, ref citizen, CitizenProxy.GetCurrentBuilding(ref citizen), eventBuildingId))
                     {
                         Log.Debug(LogCategory.Events, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} attending an event at {eventBuildingId}");
@@ -309,6 +394,7 @@ namespace RealTime.CustomAI
                     }
                     else
                     {
+                        ClearTravelState(citizenId);
                         Log.Debug(LogCategory.Events, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} wanted to go to an event at {eventBuildingId} but cant");
                     }
                 }
@@ -326,13 +412,14 @@ namespace RealTime.CustomAI
             ushort hotelBuilding = CitizenProxy.GetHotelBuilding(ref citizen);
             if (hotelBuilding == 0)
             {
-                touristMeals.Remove(citizenId);
                 CitizenMgr.ReleaseCitizen(citizenId);
                 return;
             }
 
             if (BuildingMgr.BuildingHasFlags(hotelBuilding, Building.Flags.Evacuating))
             {
+                SetTouristState(citizenId, TouristState.Evacuating);
+                SetTravelState(citizenId, TouristState.GoToShelter);
                 touristAI.FindEvacuationPlace(instance, citizenId, hotelBuilding, touristAI.GetEvacuationReason(instance, hotelBuilding));
                 return;
             }
@@ -349,22 +436,30 @@ namespace RealTime.CustomAI
         private void FindRandomVisitPlace(TAI instance, uint citizenId, ref TCitizen citizen, int doNothingProbability, ushort currentBuilding)
         {
             var target = touristAI.GetRandomTargetType(instance, doNothingProbability, ref citizen);
-            var tourist_target = ConvertToTouristTarget(target);
+            var tourist_target = ConvertToTouristState(target);
             tourist_target = AdjustTargetToTimeAndWeather(ref citizen, tourist_target);
 
             var age = CitizenProxy.GetAge(ref citizen);
 
             if (CurrentBuildingSupportsTarget(currentBuilding, tourist_target))
             {
-                if (tourist_target == TouristTarget.Food)
+                if (tourist_target == TouristState.GoToMeal)
                 {
                     PlanMealEndPreview(citizenId, age, out var stayMealType);
                     if (stayMealType != MealType.None)
                     {
                         RecordPendingMeal(citizenId, currentBuilding, stayMealType);
+                        var stayMealState = GetMealState(citizenId);
+                        TryStartMeal(citizenId, ref stayMealState);
                         Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in building {currentBuilding} to eat {stayMealType}");
                         return;
                     }
+                }
+
+                var stayState = GetTouristStateInBuilding(tourist_target);
+                if (stayState != TouristState.Unknown)
+                {
+                    SetTouristState(citizenId, stayState);
                 }
 
                 Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in building {currentBuilding} for {tourist_target}");
@@ -373,27 +468,32 @@ namespace RealTime.CustomAI
 
             switch (tourist_target)
             {
-                case TouristTarget.LeaveCity:
+                case TouristState.LeavingCity:
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} decides to leave the city");
+                    SetTravelState(citizenId, TouristState.LeavingCity);
                     touristAI.FindVisitPlace(instance, citizenId, currentBuilding, touristAI.GetLeavingReason(instance, citizenId, ref citizen));
                     break;
 
-                case TouristTarget.Shopping:
+                case TouristState.GoShopping:
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in the city, goes shopping");
+                    SetTravelState(citizenId, TouristState.GoShopping);
                     touristAI.FindVisitPlace(instance, citizenId, currentBuilding, touristAI.GetShoppingReason(instance));
                     break;
 
-                case TouristTarget.Relaxing:
+                case TouristState.GoToRelax:
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in the city, goes relaxing");
+                    SetTravelState(citizenId, TouristState.GoToRelax);
                     touristAI.FindVisitPlace(instance, citizenId, currentBuilding, touristAI.GetEntertainmentReason(instance));
                     break;
 
-                case TouristTarget.BusinessAppointment:
+                case TouristState.GoToBusinessMeeting:
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} stays in the city, goes to a business appointment");
+                    SetTravelState(citizenId, TouristState.GoToBusinessMeeting);
                     touristAI.FindVisitPlace(instance, citizenId, currentBuilding, touristAI.GetBusinessReason(instance));
                     break;
 
-                case TouristTarget.VisitNature:
+                case TouristState.GoToNature:
+                    SetTravelState(citizenId, TouristState.GoToNature);
                     var parkBuildingType = ParkBuildingTypesManager.GetPreferredParkType(CitizenProxy.GetAge(ref citizen), Random);
                     ushort parkBuildingId = buildingAI.FindActiveBuilding(
                         currentBuilding,
@@ -416,7 +516,7 @@ namespace RealTime.CustomAI
                     StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, parkBuildingId);
                     break;
 
-                case TouristTarget.Party:
+                case TouristState.GoToParty:
                     ushort leisureBuilding = buildingAI.FindActiveBuilding(
                         currentBuilding,
                         LeisureSearchDistance,
@@ -429,18 +529,22 @@ namespace RealTime.CustomAI
 
                     if (leisureBuilding == 0)
                     {
-                        goto case TouristTarget.Hotel;
+                        goto case TouristState.GoToHotel;
                     }
 
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} want to party in {leisureBuilding}");
-                    StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, leisureBuilding);
+                    SetTravelState(citizenId, TouristState.GoToParty);
+                    if (!StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, leisureBuilding))
+                    {
+                        ClearTravelState(citizenId);
+                    }
                     break;
 
-                case TouristTarget.Hotel:
+                case TouristState.GoToHotel:
                     HotelCheck(instance, citizenId, ref citizen, currentBuilding);
                     break;
 
-                case TouristTarget.Food:
+                case TouristState.GoToMeal:
                     var plannedEnd = PlanMealEndPreview(citizenId, age, out var mealType);
 
                     if (mealType == MealType.None)
@@ -448,10 +552,10 @@ namespace RealTime.CustomAI
                         // no meal allowed right now (already eaten, snack limit, or failed snack roll)
                         if (TimeInfo.IsNightTime)
                         {
-                            goto case TouristTarget.Party;
+                            goto case TouristState.GoToParty;
                         }
 
-                        goto case TouristTarget.Relaxing;
+                        goto case TouristState.GoToRelax;
                     }
 
                     float searchDistance = mealType == MealType.Other ? LocalSearchDistance : LeisureSearchDistance;
@@ -468,67 +572,71 @@ namespace RealTime.CustomAI
 
                     if (mealBuilding == 0)
                     {
-                        goto case TouristTarget.Hotel;
+                        goto case TouristState.GoToHotel;
                     }
 
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} want to eat in {mealBuilding}");
 
-                    if (StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, mealBuilding))
+                    RecordPendingMeal(citizenId, mealBuilding, mealType);
+                    SetTravelState(citizenId, TouristState.GoToMeal);
+                    if (!StartMovingToVisitBuilding(instance, citizenId, ref citizen, currentBuilding, mealBuilding))
                     {
-                        RecordPendingMeal(citizenId, mealBuilding, mealType);
+                        ClearTravelState(citizenId);
+                        var mealState = GetMealState(citizenId);
+                        ClearCurrentMeal(citizenId, ref mealState);
                     }
                     break;
             }
         }
 
-        private TouristTarget ConvertToTouristTarget(TouristAI.Target target)
+        private TouristState ConvertToTouristState(TouristAI.Target target)
         {
             switch (target)
             {
                 case TouristAI.Target.Shopping:
-                    return TouristTarget.Shopping;
+                    return TouristState.GoShopping;
                 case TouristAI.Target.Entertainment:
-                    return TouristTarget.Relaxing;
+                    return TouristState.GoToRelax;
                 case TouristAI.Target.Business:
-                    return TouristTarget.BusinessAppointment;
+                    return TouristState.GoToBusinessMeeting;
                 case TouristAI.Target.Nature:
-                    return TouristTarget.VisitNature;
+                    return TouristState.GoToNature;
                 case TouristAI.Target.Nothing:
-                    return TouristTarget.DoNothing;
+                    return TouristState.Unknown;
                 case TouristAI.Target.Leaving:
-                    return TouristTarget.LeaveCity;
+                    return TouristState.LeavingCity;
                 case TouristAI.Target.Hotel:
-                    return TouristTarget.Hotel;
+                    return TouristState.GoToHotel;
                 default:
-                    return TouristTarget.DoNothing;
+                    return TouristState.Unknown;
             }
         }
 
-        private TouristTarget AdjustTargetToTimeAndWeather(ref TCitizen citizen, TouristTarget target)
+        private TouristState AdjustTargetToTimeAndWeather(ref TCitizen citizen, TouristState target)
         {
             switch (target)
             {
-                case TouristTarget.Relaxing:
+                case TouristState.GoToRelax:
                 {
                     var age = CitizenProxy.GetAge(ref citizen);
 
                     if (Random.ShouldOccur(spareTimeBehavior.GetEatingOutChance(age)))
                     {
-                        target = TouristTarget.Food;
+                        target = TouristState.GoToMeal;
                     }
                     else if (TimeInfo.IsNightTime)
                     {
-                        target = TouristTarget.Party;
+                        target = TouristState.GoToParty;
                     }
 
                     break;
                 }
 
-                case TouristTarget.Shopping:
-                case TouristTarget.BusinessAppointment:
-                case TouristTarget.VisitNature:
-                case TouristTarget.Party:
-                case TouristTarget.Food:
+                case TouristState.GoShopping:
+                case TouristState.GoToBusinessMeeting:
+                case TouristState.GoToNature:
+                case TouristState.GoToParty:
+                case TouristState.GoToMeal:
                     break;
 
                 default:
@@ -536,32 +644,32 @@ namespace RealTime.CustomAI
             }
 
             uint goingOutChance = GetTouristGoingOutChance(ref citizen, target);
-            return Random.ShouldOccur(goingOutChance) ? target : TouristTarget.Hotel;
+            return Random.ShouldOccur(goingOutChance) ? target : TouristState.GoToHotel;
         }
 
-        private uint GetTouristGoingOutChance(ref TCitizen citizen, TouristTarget target)
+        private uint GetTouristGoingOutChance(ref TCitizen citizen, TouristState target)
         {
             var age = CitizenProxy.GetAge(ref citizen);
             switch (target)
             {
-                case TouristTarget.Shopping:
+                case TouristState.GoShopping:
                     return spareTimeBehavior.GetShoppingChance(age);
 
-                case TouristTarget.Relaxing when WeatherInfo.IsBadWeather:
+                case TouristState.GoToRelax when WeatherInfo.IsBadWeather:
                     return 0u;
 
-                case TouristTarget.VisitNature when WeatherInfo.IsBadWeather:
+                case TouristState.GoToNature when WeatherInfo.IsBadWeather:
                     return 0u;
 
-                case TouristTarget.Party:
-                case TouristTarget.Relaxing:
-                case TouristTarget.VisitNature:
+                case TouristState.GoToParty:
+                case TouristState.GoToRelax:
+                case TouristState.GoToNature:
                     return spareTimeBehavior.GetRelaxingChance(age);
 
-                case TouristTarget.BusinessAppointment:
+                case TouristState.GoToBusinessMeeting:
                     return spareTimeBehavior.GetBusinessAppointmentChance(age);
 
-                case TouristTarget.Food:
+                case TouristState.GoToMeal:
                     return spareTimeBehavior.GetEatingOutChance(age);
 
                 default:
@@ -600,6 +708,7 @@ namespace RealTime.CustomAI
                 else
                 {
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} leaves the city because of time or weather and no hotel was found");
+                    SetTravelState(citizenId, TouristState.LeavingCity);
                     touristAI.FindVisitPlace(instance, citizenId, 0, touristAI.GetLeavingReason(instance, citizenId, ref citizen));
                 }
             }
@@ -618,6 +727,7 @@ namespace RealTime.CustomAI
                 Log.Debug(LogCategory.Movement, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} visitBuilding and currentBuilding are the same. Setting visit place.");
                 CitizenProxy.SetVisitPlace(ref citizen, citizenId, visitBuilding);
                 CitizenProxy.SetLocation(ref citizen, Citizen.Location.Visit);
+                RegisterTouristArrival(citizenId, ref citizen);
                 return true;
             }
 
@@ -647,8 +757,10 @@ namespace RealTime.CustomAI
 
         private void StartMovingToHotelBuilding(TAI instance, uint citizenId, ref TCitizen citizen, ushort currentBuilding, ushort hotelBuilding)
         {
+            SetTravelState(citizenId, TouristState.GoToHotel);
             if (!touristAI.StartMoving(instance, citizenId, ref citizen, currentBuilding, hotelBuilding))
             {
+                ClearTravelState(citizenId);
                 Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} is unable to move from building {currentBuilding} to the hotel {hotelBuilding}");
                 return;
             }
@@ -658,7 +770,7 @@ namespace RealTime.CustomAI
 
         private uint GetHotelLeaveChance() => TimeInfo.IsNightTime ? 0u : (uint)((TimeInfo.CurrentHour - Config.WakeUpHour) / 0.03f);
 
-        private TouristTarget PickRandomCommercialIntent(uint citizenId, ref TCitizen citizen, bool isNightTime)
+        private TouristState PickRandomCommercialIntent(uint citizenId, ref TCitizen citizen, bool isNightTime)
         {
             uint seed = citizenId ^ ((uint)TimeInfo.CurrentHour << 8) ^ (isNightTime ? 1u : 0u);
             var age = CitizenProxy.GetAge(ref citizen);
@@ -680,52 +792,52 @@ namespace RealTime.CustomAI
 
             if (pick < shoppingWeight)
             {
-                return TouristTarget.Shopping;
+                return TouristState.GoShopping;
             }
             else if (pick < shoppingWeight + foodWeight)
             {
-                return TouristTarget.Food;
+                return TouristState.GoToMeal;
             }
             else
             {
-                return isNightTime ? TouristTarget.Party : TouristTarget.Relaxing;
+                return isNightTime ? TouristState.GoToParty : TouristState.GoToRelax;
             }
         }
 
-        private bool BuildingSupportsIntent(TouristTarget intent, CommercialBuildingType type) => intent switch
+        private bool BuildingSupportsIntent(TouristState intent, CommercialBuildingType type) => intent switch
         {
-            TouristTarget.Shopping => type.IsFlagSet(CommercialBuildingType.Shopping),
-            TouristTarget.Food => type.IsFlagSet(CommercialBuildingType.Food),
-            TouristTarget.Party or TouristTarget.Relaxing => type.IsFlagSet(CommercialBuildingType.Entertainment),
+            TouristState.GoShopping => type.IsFlagSet(CommercialBuildingType.Shopping),
+            TouristState.GoToMeal => type.IsFlagSet(CommercialBuildingType.Food),
+            TouristState.GoToParty or TouristState.GoToRelax => type.IsFlagSet(CommercialBuildingType.Entertainment),
             _ => false
         };
 
-        private TouristTarget ResolveFallbackTargetFromBuilding(ItemClass.SubService subService, CommercialBuildingType type)
+        private TouristState ResolveFallbackTargetFromBuilding(ItemClass.SubService subService, CommercialBuildingType type)
         {
             if (subService == ItemClass.SubService.CommercialLeisure && type.IsFlagSet(CommercialBuildingType.Entertainment))
             {
-                return TouristTarget.Party;
+                return TouristState.GoToParty;
             }
 
             if (type.IsFlagSet(CommercialBuildingType.Food))
             {
-                return TouristTarget.Food;
+                return TouristState.GoToMeal;
             }
 
             if (type.IsFlagSet(CommercialBuildingType.Shopping))
             {
-                return TouristTarget.Shopping;
+                return TouristState.GoShopping;
             }
 
             if (type.IsFlagSet(CommercialBuildingType.Entertainment))
             {
-                return TouristTarget.Relaxing;
+                return TouristState.GoToRelax;
             }
 
-            return TouristTarget.DoNothing;
+            return TouristState.Unknown;
         }
 
-        private bool CurrentBuildingSupportsTarget(ushort buildingId, TouristTarget target)
+        private bool CurrentBuildingSupportsTarget(ushort buildingId, TouristState target)
         {
             if (buildingId == 0)
             {
@@ -738,10 +850,10 @@ namespace RealTime.CustomAI
 
                 return target switch
                 {
-                    TouristTarget.Shopping => commercialBuildingType.IsFlagSet(CommercialBuildingType.Shopping),
-                    TouristTarget.Food => commercialBuildingType.IsFlagSet(CommercialBuildingType.Food),
-                    TouristTarget.Relaxing => commercialBuildingType.IsFlagSet(CommercialBuildingType.Entertainment),
-                    TouristTarget.Party =>
+                    TouristState.GoShopping => commercialBuildingType.IsFlagSet(CommercialBuildingType.Shopping),
+                    TouristState.GoToMeal => commercialBuildingType.IsFlagSet(CommercialBuildingType.Food),
+                    TouristState.GoToRelax => commercialBuildingType.IsFlagSet(CommercialBuildingType.Entertainment),
+                    TouristState.GoToParty =>
                         BuildingMgr.GetBuildingSubService(buildingId) == ItemClass.SubService.CommercialLeisure && commercialBuildingType.IsFlagSet(CommercialBuildingType.Entertainment),
                     _ => false
                 };
@@ -753,7 +865,7 @@ namespace RealTime.CustomAI
 
                 return target switch
                 {
-                    TouristTarget.VisitNature => parkBuildingType != ParkBuildingType.None,
+                    TouristState.GoToNature => parkBuildingType != ParkBuildingType.None,
                     _ => false
                 };
             }
@@ -761,9 +873,9 @@ namespace RealTime.CustomAI
             return false;
         }
 
-        private TouristMealState GetMealState(uint citizenId)
+        private TouristManager.TouristData GetMealState(uint citizenId)
         {
-            touristMeals.TryGetValue(citizenId, out var state);
+            var state = TouristManager.GetTouristData(citizenId);
             int today = TimeInfo.Now.DayOfYear;
 
             if (state.Day != today)
@@ -778,7 +890,7 @@ namespace RealTime.CustomAI
             return state;
         }
 
-        private bool CanHaveMeal(ref TouristMealState state, MealType type) => type switch
+        private bool CanHaveMeal(ref TouristManager.TouristData state, MealType type) => type switch
         {
             MealType.Breakfast => (state.Consumed & DailyMealFlags.Breakfast) == 0,
             MealType.Lunch => (state.Consumed & DailyMealFlags.Lunch) == 0,
@@ -787,7 +899,7 @@ namespace RealTime.CustomAI
             _ => false,
         };
 
-        private void MarkMealConsumed(ref TouristMealState state, MealType type)
+        private void MarkMealConsumed(ref TouristManager.TouristData state, MealType type)
         {
             switch (type)
             {
@@ -839,12 +951,12 @@ namespace RealTime.CustomAI
             state.Building = building;
             state.Type = mealType;
             state.End = default;
-            touristMeals[citizenId] = state;
+            TouristManager.SetTouristData(citizenId, state);
         }
 
         private bool IsEating(uint citizenId, ushort visitBuilding)
         {
-            if (!touristMeals.TryGetValue(citizenId, out _))
+            if (!TouristManager.TouristDataExist(citizenId))
             {
                 return false;
             }
@@ -855,7 +967,7 @@ namespace RealTime.CustomAI
                 return false;
             }
 
-            if (!CurrentBuildingSupportsTarget(visitBuilding, TouristTarget.Food))
+            if (!CurrentBuildingSupportsTarget(visitBuilding, TouristState.GoToMeal))
             {
                 ClearCurrentMeal(citizenId, ref state);
                 return false;
@@ -863,23 +975,13 @@ namespace RealTime.CustomAI
 
             if (state.End == default)
             {
-                // arrived: start the meal and count it now, like MarkScheduledMealStarted
-                if (!CanHaveMeal(ref state, state.Type))
-                {
-                    ClearCurrentMeal(citizenId, ref state);
-                    return false;
-                }
-
-                MarkMealConsumed(ref state, state.Type);
-                state.End = TimeInfo.Now.AddHours(mealBehavior.GetMealDuration(state.Type));
-                touristMeals[citizenId] = state;
-                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {citizenId} started eating {state.Type}, will finish at {state.End:dd.MM.yy HH:mm}");
-                return true;
+                // the meal was not started on arrival (e.g. loaded from an older save): start it now
+                return TryStartMeal(citizenId, ref state);
             }
 
             if (TimeInfo.Now < state.End)
             {
-                touristMeals[citizenId] = state;
+                TouristManager.SetTouristData(citizenId, state);
                 return true;
             }
 
@@ -887,44 +989,89 @@ namespace RealTime.CustomAI
             return false;
         }
 
-        private void ClearCurrentMeal(uint citizenId, ref TouristMealState state)
+        // start the meal and count it now, like MarkScheduledMealStarted
+        private bool TryStartMeal(uint citizenId, ref TouristManager.TouristData state)
         {
+            if (!CanHaveMeal(ref state, state.Type))
+            {
+                ClearCurrentMeal(citizenId, ref state);
+                return false;
+            }
+
+            MarkMealConsumed(ref state, state.Type);
+            state.CurrentState = TouristState.EatMeal;
+            state.End = TimeInfo.Now.AddHours(mealBehavior.GetMealDuration(state.Type));
+            TouristManager.SetTouristData(citizenId, state);
+            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {citizenId} started eating {state.Type}, will finish at {state.End:dd.MM.yy HH:mm}");
+            return true;
+        }
+
+        private void ClearCurrentMeal(uint citizenId, ref TouristManager.TouristData state)
+        {
+            if (state.CurrentState is TouristState.GoToMeal or TouristState.EatMeal)
+            {
+                state.CurrentState = TouristState.Unknown;
+            }
+
             state.Building = 0;
             state.Type = MealType.None;
             state.End = default;
-            touristMeals[citizenId] = state;
+            TouristManager.SetTouristData(citizenId, state);
         }
 
-        private void PurgeStaleMeals()
+        private void SetTouristState(uint citizenId, TouristState touristState)
         {
-            int today = TimeInfo.Now.DayOfYear;
-            if (today == lastPurgeDay)
+            var touristData = TouristManager.GetTouristData(citizenId);
+            if (touristData.CurrentState == touristState)
             {
                 return;
             }
 
-            lastPurgeDay = today;
-            purgeBuffer.Clear();
-
-            var now = TimeInfo.Now;
-            foreach (var pair in touristMeals)
-            {
-                var state = pair.Value;
-
-                // keep today's entries, and meals still in progress (e.g. a supper crossing midnight)
-                bool mealInProgress = state.End != default && state.End > now;
-                if (state.Day != today && !mealInProgress)
-                {
-                    purgeBuffer.Add(pair.Key);
-                }
-            }
-
-            foreach (uint citizenId in purgeBuffer)
-            {
-                touristMeals.Remove(citizenId);
-            }
-
-            purgeBuffer.Clear();
+            touristData.CurrentState = touristState;
+            TouristManager.SetTouristData(citizenId, touristData);
         }
+
+        private void SetTravelState(uint citizenId, TouristState travelState)
+        {
+            var touristData = TouristManager.GetTouristData(citizenId);
+            touristData.ActiveTravelState = travelState;
+            TouristManager.SetTouristData(citizenId, touristData);
+        }
+
+        private void ClearTravelState(uint citizenId) => SetTravelState(citizenId, TouristState.Unknown);
+
+        private TouristState GetTouristStateByBuilding(ushort building)
+        {
+            if (CommercialBuildingTypesManager.CommercialBuildingTypeExist(building))
+            {
+                var type = CommercialBuildingTypesManager.GetCommercialBuildingType(building);
+                return type.IsFlagSet(CommercialBuildingType.Shopping) ? TouristState.Shopping
+                    : type.IsFlagSet(CommercialBuildingType.Entertainment) ? TouristState.Partying
+                    : TouristState.Relaxing;
+            }
+
+            if (ParkBuildingTypesManager.ParkBuildingTypeExist(building))
+            {
+                return TouristState.EnjoyingNature;
+            }
+
+            return BuildingMgr.GetBuildingService(building) switch
+            {
+                ItemClass.Service.Office => TouristState.InBusinessMeeting,
+                ItemClass.Service.Beautification => TouristState.EnjoyingNature,
+                ItemClass.Service.Disaster => TouristState.InShelter,
+                _ => TouristState.Relaxing,
+            };
+        }
+
+        private static TouristState GetTouristStateInBuilding(TouristState target) => target switch
+        {
+            TouristState.GoShopping => TouristState.Shopping,
+            TouristState.GoToRelax => TouristState.Relaxing,
+            TouristState.GoToParty => TouristState.Partying,
+            TouristState.GoToBusinessMeeting => TouristState.InBusinessMeeting,
+            TouristState.GoToNature => TouristState.EnjoyingNature,
+            _ => TouristState.Unknown,
+        };
     }
 }

@@ -259,6 +259,7 @@ namespace RealTime.Core
             EventManagerPatch.TimeInfo = null;
             HumanAIPatch.RealTimeBuildingAI = null;
             HumanAIPatch.RealTimeResidentAI = null;
+            HumanAIPatch.RealTimeTouristAI = null;
             OutsideConnectionAIPatch.SpareTimeBehavior = null;
             OutsideConnectionAIPatch.Compatibility = null;
             ResidentAIPatch.RealTimeBuildingAI = null;
@@ -303,6 +304,7 @@ namespace RealTime.Core
             WorldInfoPanelPatch.RealTimeEventManager = null;
             WorldInfoPanelPatch.RealTimeBuildingAI = null;
             WorldInfoPanelPatch.RealTimeResidentAI = null;
+            WorldInfoPanelPatch.RealTimeTouristAI = null;
             WorldInfoPanelPatch.TimeAdjustment = null;
             WorldInfoPanelPatch.TimeInfo = null;
 
@@ -488,6 +490,7 @@ namespace RealTime.Core
 
             HumanAIPatch.RealTimeBuildingAI = realTimeBuildingAI;
             HumanAIPatch.RealTimeResidentAI = realTimeResidentAI;
+            HumanAIPatch.RealTimeTouristAI = realTimeTouristAI;
             
             OutsideConnectionAIPatch.SpareTimeBehavior = spareTimeBehavior;
             OutsideConnectionAIPatch.Compatibility = compatibility;
@@ -506,6 +509,7 @@ namespace RealTime.Core
 
             WorldInfoPanelPatch.RealTimeBuildingAI = realTimeBuildingAI;
             WorldInfoPanelPatch.RealTimeResidentAI = realTimeResidentAI;
+            WorldInfoPanelPatch.RealTimeTouristAI = realTimeTouristAI;
             WorldInfoPanelPatch.RealTimeConfig = config;
             WorldInfoPanelPatch.RealTimeEventManager = eventManager;
             WorldInfoPanelPatch.TimeInfo = timeInfo;

@@ -19,6 +19,11 @@ namespace RealTime.Patches
         public static RealTimeResidentAI<ResidentAI, Citizen> RealTimeResidentAI { get; set; }
 
         /// <summary>
+        /// Gets or sets the custom AI object for tourists.
+        /// </summary>
+        public static RealTimeTouristAI<TouristAI, Citizen> RealTimeTouristAI { get; set; }
+
+        /// <summary>
         ///  Gets or sets the custom AI object for buildings.
         /// </summary>
         public static RealTimeBuildingAI RealTimeBuildingAI { get; set; }
@@ -105,6 +110,10 @@ namespace RealTime.Patches
             {
                 RealTimeResidentAI.RegisterCitizenDeparture(citizenID, ref data, targetBuilding);
             }
+            else if (__result && __instance is TouristAI && citizenID != 0 && RealTimeTouristAI != null)
+            {
+                RealTimeTouristAI.RegisterTouristDeparture(citizenID, targetBuilding);
+            }
         }
 
         [HarmonyPatch(typeof(HumanAI), "ArriveAtDestination")]
@@ -115,6 +124,11 @@ namespace RealTime.Patches
             {
                 ref var citizen = ref Singleton<CitizenManager>.instance.m_citizens.m_buffer[citizenData.m_citizen];
                 RealTimeResidentAI.RegisterCitizenArrival(citizenData.m_citizen, ref citizen);
+            }
+            else if (success && citizenData.m_citizen != 0 && RealTimeTouristAI != null && __instance is TouristAI)
+            {
+                ref var citizen = ref Singleton<CitizenManager>.instance.m_citizens.m_buffer[citizenData.m_citizen];
+                RealTimeTouristAI.RegisterTouristArrival(citizenData.m_citizen, ref citizen);
             }
         }
     }

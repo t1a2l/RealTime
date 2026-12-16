@@ -143,6 +143,11 @@ namespace RealTime.Serializer
                     BankPostOfficeVisitSerializer.SaveData(Data);
                     StorageData.WriteUInt32(uiTUPLE_END, Data);
 
+                    // tourists data
+                    StorageData.WriteUInt32(uiTUPLE_START, Data);
+                    TouristSerializer.SaveData(Data);
+                    StorageData.WriteUInt32(uiTUPLE_END, Data);
+
                     // citizen schedules
                     CitizenScheduleSerializer.SaveData(m_serializableData);
                     
@@ -262,6 +267,15 @@ namespace RealTime.Serializer
                 CheckStartTuple("BankPostOfficeVisitSerializer", SaveGameFileVersion, data, ref index);
                 BankPostOfficeVisitSerializer.LoadData(SaveGameFileVersion, data, ref index);
                 CheckEndTuple("BankPostOfficeVisitSerializer", SaveGameFileVersion, data, ref index);
+
+                if (index == data.Length)
+                {
+                    break;
+                }
+
+                CheckStartTuple("TouristSerializer", SaveGameFileVersion, data, ref index);
+                TouristSerializer.LoadData(SaveGameFileVersion, data, ref index);
+                CheckEndTuple("TouristSerializer", SaveGameFileVersion, data, ref index);
                 break;
             }
         }

@@ -70,6 +70,10 @@ namespace RealTime.Patches
             {
                 BankPostOfficeVisitManager.RemovePostOfficeVisitData(citizen);
             }
+            if(TouristManager.TouristDataExist(citizen))
+            {
+                TouristManager.RemoveTouristData(citizen);
+            }
         }
 
 

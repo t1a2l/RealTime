@@ -95,6 +95,8 @@ namespace RealTime.CustomAI
                 return;
             }
 
+            TryGetSickAtWorkOrSchool(ref schedule, citizenId, ref citizen);
+
             if (CitizenProxy.IsSick(ref citizen) && ProcessCitizenSick(instance, citizenId, ref citizen)
                 || CitizenProxy.IsArrested(ref citizen) && ProcessCitizenArrested(ref citizen))
             {

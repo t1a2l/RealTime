@@ -4,6 +4,7 @@ namespace RealTime.CustomAI
 {
     using System;
     using System.Collections.Generic;
+    using ColossalFramework;
     using RealTime.Managers;
     using SkyTools.Tools;
     using static Constants;
@@ -102,6 +103,22 @@ namespace RealTime.CustomAI
                 return true;
             }
 
+            if (currentLocation == Citizen.Location.Home && CitizenProxy.GetHealth(ref citizen) >= SickRestAtHomeMinHealth)
+            {
+                if (Random.ShouldOccur(SickRecoverAtHomeChance))
+                {
+                    Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} was sick, but got better after resting at home");
+                    CitizenProxy.SetSick(ref citizen, isSick: false);
+                    return false;
+                }
+
+                if (!Random.ShouldOccur(SickSeekCareAtHomeChance))
+                {
+                    Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} is sick and resting at home");
+                    return true;
+                }
+            }
+
             if (currentLocation == Citizen.Location.Visit)
             {
                 ushort visitBuilding = CitizenProxy.GetVisitBuilding(ref citizen);
@@ -116,9 +133,51 @@ namespace RealTime.CustomAI
                 }
             }
 
+            if ((currentLocation == Citizen.Location.Work || currentLocation == Citizen.Location.Visit)
+                && ProcessCitizenSickAwayFromHome(instance, citizenId, ref citizen, currentBuilding))
+            {
+                return true;
+            }
+
             Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} is sick, trying to get to a hospital");
             residentAI.FindHospital(instance, citizenId, currentBuilding, TransferManager.TransferReason.Sick);
             return true;
+        }
+
+        private void TryGetSickAtWorkOrSchool(ref CitizenSchedule schedule, uint citizenId, ref TCitizen citizen)
+        {
+            if (schedule.CurrentState != ResidentState.AtWork && schedule.CurrentState != ResidentState.AtSchool
+                || CitizenProxy.GetLocation(ref citizen) != Citizen.Location.Work
+                || CitizenProxy.IsSick(ref citizen)
+                || !Random.ShouldOccurPrecise(SickAtWorkOrSchoolChance)
+                || !Singleton<UnlockManager>.instance.Unlocked(ItemClass.Service.HealthCare))
+            {
+                return;
+            }
+
+            CitizenProxy.SetSick(ref citizen, isSick: true);
+            Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} got sick at {schedule.CurrentState}");
+        }
+
+        private bool ProcessCitizenSickAwayFromHome(TAI instance, uint citizenId, ref TCitizen citizen, ushort currentBuilding)
+        {
+            // Returning false lets the vanilla logic call for an ambulance (or helicopter).
+            int choice = Random.GetRandomValue(99u);
+            if (choice < SickGoHomeChance && CitizenProxy.GetHomeBuilding(ref citizen) != 0)
+            {
+                Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} is sick away from home and goes home early");
+                DoScheduledHome(ref residentSchedules[citizenId], instance, citizenId, ref citizen);
+                return true;
+            }
+
+            if (choice < SickGoHomeChance + SickWalkToClinicChance && Singleton<UnlockManager>.instance.Unlocked(ItemClass.Service.HealthCare))
+            {
+                Log.Debug(LogCategory.State, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} is sick away from home and walks to a nearby clinic");
+                TransferMgr.AddOutgoingOfferFromBuilding(citizenId, currentBuilding, TransferManager.TransferReason.Sick);
+                return true;
+            }
+
+            return false;
         }
 
         private void DoScheduledEvacuation(ref CitizenSchedule schedule, TAI instance, uint citizenId, ref TCitizen citizen)

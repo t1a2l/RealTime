@@ -369,8 +369,14 @@ namespace RealTime.Patches
         [HarmonyPrefix]
         [HarmonyBefore(["t1a2l.SeniorCitizenCenterMod", "t1a2l.CimCareMod"])]
         [HarmonyAfter(["Sleepy.TransferManagerCE"])]
-        private static bool FindHospital(ResidentAI __instance, uint citizenID, ushort sourceBuilding, TransferManager.TransferReason reason, ref bool __result)
+        private static bool FindHospital(ResidentAI __instance, uint citizenID, ushort sourceBuilding, TransferManager.TransferReason reason, ref bool __result, bool __runOriginal)
         {
+            // Another prefix (e.g. TMCE with its sick handler override) already handled this call
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (IsInNursingHomeAndNotTooSick(citizenID, sourceBuilding))
             {
                 // We pretend we have successfully sent out an offer but we actually don't need to

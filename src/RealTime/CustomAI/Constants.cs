@@ -95,5 +95,24 @@ namespace RealTime.CustomAI
 
         /// <summary>The minimum time in hours that a citizen should spend at work or school after having a meal.</summary>
         public const float MinimumWorkOrSchoolTimeAfterMeal = 1.0f;
+
+        /// <summary>A precise chance (percent multiplied by 100) for a citizen to get sick at work or school on each simulation update.</summary>
+        public const uint SickAtWorkOrSchoolChance = 5u;
+
+        /// <summary>A chance in percent for a citizen who is sick away from home (work, school, shopping, events) to go home.</summary>
+        public const uint SickGoHomeChance = 65u;
+
+        /// <summary>A chance in percent for a citizen who is sick away from home to walk to a nearby clinic.
+        /// The rest of the time an ambulance is called.</summary>
+        public const uint SickWalkToClinicChance = 30u;
+
+        /// <summary>The minimum health level for a sick citizen to rest at home instead of calling for medical care right away.</summary>
+        public const uint SickRestAtHomeMinHealth = 40u;
+
+        /// <summary>A chance in percent for a sick citizen resting at home to recover on each simulation update.</summary>
+        public const uint SickRecoverAtHomeChance = 8u;
+
+        /// <summary>A chance in percent for a sick citizen resting at home to look for medical care on each simulation update.</summary>
+        public const uint SickSeekCareAtHomeChance = 5u;
     }
 }

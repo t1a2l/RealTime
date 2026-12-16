@@ -14,5 +14,14 @@ namespace RealTime.GameConnection
         /// </param>
         /// <param name="reason">The transfer reason for the offer.</param>
         void AddOutgoingOfferFromCurrentPosition(uint citizenId, TransferManager.TransferReason reason);
+
+        /// <summary>
+        /// Adds an active outgoing transfer offer for a citizen with specified ID that originates from
+        /// the position of the specified building.
+        /// </summary>
+        /// <param name="citizenId">The ID of the citizen the offer is for.</param>
+        /// <param name="buildingId">The ID of the building whose position is the transfer offer origin.</param>
+        /// <param name="reason">The transfer reason for the offer.</param>
+        void AddOutgoingOfferFromBuilding(uint citizenId, ushort buildingId, TransferManager.TransferReason reason);
     }
 }

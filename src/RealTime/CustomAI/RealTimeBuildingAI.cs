@@ -1069,6 +1069,7 @@ namespace RealTime.CustomAI
         /// <param name="parkBuildingType">The park building type the citizen is going to visit.</param>
         /// <param name="requiredOpenUntil">The required time until the building should be open.</param>
         /// <param name="maxCandidates">The maximum number of candidate buildings to consider.</param>
+        /// <param name="prefabFilter">An optional check on the building prefab (e.g. only libraries or gyms).</param>
         /// <returns>An ID of the first found building, or 0 if none found.</returns>
         public ushort FindActiveBuilding(
             ushort searchAreaCenterBuilding,
@@ -1078,7 +1079,8 @@ namespace RealTime.CustomAI
             CommercialBuildingType commercialBuildingType = CommercialBuildingType.None,
             ParkBuildingType parkBuildingType = ParkBuildingType.None,
             DateTime requiredOpenUntil = default,
-            int maxCandidates = 200)
+            int maxCandidates = 200,
+            Func<BuildingInfo, bool> prefabFilter = null)
         {
             if (searchAreaCenterBuilding == 0)
             {
@@ -1086,7 +1088,7 @@ namespace RealTime.CustomAI
             }
 
             var currentPosition = BuildingManager.instance.m_buildings.m_buffer[searchAreaCenterBuilding].m_position;
-            return FindActiveBuilding(currentPosition, maxDistance, service, subService, commercialBuildingType, parkBuildingType, requiredOpenUntil, maxCandidates);
+            return FindActiveBuilding(currentPosition, maxDistance, service, subService, commercialBuildingType, parkBuildingType, requiredOpenUntil, maxCandidates, prefabFilter);
         }
 
         /// <summary>Finds an active building that matches the specified criteria and can accept visitors.</summary>
@@ -1098,6 +1100,7 @@ namespace RealTime.CustomAI
         /// <param name="parkBuildingType">The park building type the citizen is going to visit.</param>
         /// <param name="requiredOpenUntil">The required time until the building should be open.</param>
         /// <param name="maxCandidates">The maximum number of candidate buildings to consider.</param>
+        /// <param name="prefabFilter">An optional check on the building prefab (e.g. only libraries or gyms).</param>
         /// <returns>An ID of the first found building, or 0 if none found.</returns>
         public ushort FindActiveBuilding(
             Vector3 position,
@@ -1107,7 +1110,8 @@ namespace RealTime.CustomAI
             CommercialBuildingType commercialBuildingType = CommercialBuildingType.None,
             ParkBuildingType parkBuildingType = ParkBuildingType.None,
             DateTime requiredOpenUntil = default,
-            int maxCandidates = 200)
+            int maxCandidates = 200,
+            Func<BuildingInfo, bool> prefabFilter = null)
         {
             if (position == Vector3.zero)
             {
@@ -1144,7 +1148,8 @@ namespace RealTime.CustomAI
                         ref var building = ref BuildingManager.instance.m_buildings.m_buffer[buildingId];
                         var info = building.Info;
 
-                        if (IsSearchCandidate(info, building.m_flags, combinedFlags, requiredFlags, service, subService))
+                        if (IsSearchCandidate(info, building.m_flags, combinedFlags, requiredFlags, service, subService)
+                            && (prefabFilter == null || prefabFilter(info)))
                         {
                             // Distance computed once and reused below.
                             float sqrDistance = Vector3.SqrMagnitude(position - building.m_position);

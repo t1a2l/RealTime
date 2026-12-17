@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="Идти есть" />
   <translation id="ActiveTravelState.GoToMeal" value="Идёт есть" />
   <translation id="CurrentState.EatMeal" value="Ест" />
-  <translation id="ActiveTravelState.GoToParty" value="Идёт на вечеринку" />
-  <translation id="CurrentState.Partying" value="Веселится" />
   <translation id="ActiveTravelState.GoToHotel" value="Идёт в отель" />
   <translation id="CurrentState.AtHotel" value="В отеле" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="Идёт на деловую встречу" />
   <translation id="CurrentState.InBusinessMeeting" value="На деловой встрече" />
-  <translation id="ActiveTravelState.GoToNature" value="Идёт на природу" />
-  <translation id="CurrentState.EnjoyingNature" value="Наслаждается природой" />
   <translation id="CurrentState.LeavingCity" value="Покидает город" />
   <translation id="CurrentState.Evacuating" value="Эвакуируется" />
   <translation id="CurrentState.InTransition" value="В пути" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="обед" />
   <translation id="MealType.Supper" value="ужин" />
   <translation id="MealType.Other" value="перекус" />
+  <translation id="LeisureActivity.HavingFun" value="Развлекается" />
+  <translation id="LeisureActivity.Partying" value="Тусуется" />
+  <translation id="LeisureActivity.HavingDrink" value="Выпивает" />
+  <translation id="LeisureActivity.SingingKaraoke" value="Поёт караоке" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="Смеётся над шутками" />
+  <translation id="LeisureActivity.Bowling" value="Играет в боулинг" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="Играет в игровые автоматы" />
+  <translation id="LeisureActivity.Swimming" value="Плавает" />
+  <translation id="LeisureActivity.WorkingOut" value="Тренируется" />
+  <translation id="LeisureActivity.GettingPampered" value="Наводит красоту" />
+  <translation id="LeisureActivity.HavingCoffee" value="Пьёт кофе" />
+  <translation id="LeisureActivity.DiningOut" value="Ужинает в ресторане" />
+  <translation id="ParkActivity.Generic" value="Отдыхает в парке" />
+  <translation id="ParkActivity.Playground" value="Играет на детской площадке" />
+  <translation id="ParkActivity.DogPark" value="Выгуливает собаку" />
+  <translation id="ParkActivity.Plaza" value="Проводит время на площади" />
+  <translation id="ParkActivity.Garden" value="Гуляет по саду" />
+  <translation id="ParkActivity.Sports" value="Занимается спортом" />
+  <translation id="ScheduledState.GoToHobby" value="Пойти на хобби" />
+  <translation id="ActiveTravelState.GoToHobby" value="Идёт на хобби" />
+  <translation id="CurrentState.AtHobby" value="На хобби" />
+  <translation id="HobbyType.Sport" value="Спортивная тренировка" />
+  <translation id="HobbyType.Fitness" value="Тренажёрный зал" />
+  <translation id="HobbyType.Study" value="Занятие в библиотеке" />
+  <translation id="AtHobby.Sport" value="На спортивной тренировке" />
+  <translation id="AtHobby.Fitness" value="Тренируется в спортзале" />
+  <translation id="AtHobby.Study" value="На занятии в библиотеке" />
   <translation id="WorkShift.Assigned" value="Назначена смена" />
   <translation id="WorkStatus.OnVacation" value="(отпуск с работы: {0} дней)" />
   <translation id="SchoolClass.DayClass" value="Назначены дневные занятия" />

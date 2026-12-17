@@ -94,5 +94,11 @@ namespace RealTime.CustomAI
 
         /// <summary>The citizen is in a post office building.</summary>
         AtPostOffice,
+
+        /// <summary>The citizen is going to their weekly hobby (sport, gym or library class).</summary>
+        GoToHobby,
+
+        /// <summary>The citizen is at their weekly hobby.</summary>
+        AtHobby,
     }
 }

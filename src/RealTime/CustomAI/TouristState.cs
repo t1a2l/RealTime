@@ -22,12 +22,6 @@ namespace RealTime.CustomAI
         /// <summary>The citizen is relaxing.</summary>
         Relaxing,
 
-        /// <summary>The citizen is going to a party in a leisure building.</summary>
-        GoToParty,
-
-        /// <summary>The citizen is partying in a leisure building.</summary>
-        Partying,
-
         /// <summary>The citizen is going to the hotel building.</summary>
         GoToHotel,
 
@@ -39,12 +33,6 @@ namespace RealTime.CustomAI
 
         /// <summary>The citizen is in a business meeting in an office building.</summary>
         InBusinessMeeting,
-
-        /// <summary>The citizen is going to a nature location.</summary>
-        GoToNature,
-
-        /// <summary>The citizen is enjoying nature.</summary>
-        EnjoyingNature,
 
         /// <summary>The citizen is going to have a meal in a commercial building.</summary>
         GoToMeal,

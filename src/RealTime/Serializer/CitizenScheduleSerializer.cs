@@ -10,7 +10,7 @@ namespace RealTime.Serializer
 
     public class CitizenScheduleSerializer
     {
-        private const ushort iCITIZEN_SCHEDULE_DATA_VERSION = 9;
+        private const ushort iCITIZEN_SCHEDULE_DATA_VERSION = 10;
 
         private const uint uiTUPLE_START = 0xFEFEFEFE;
         private const uint uiTUPLE_END = 0xFAFAFAFA;
@@ -272,6 +272,19 @@ namespace RealTime.Serializer
                         LastScheduledVisitType = (VisitType)StorageData.ReadInt32(chunkBytes, ref index);
                     }
 
+                    var hobbyType = HobbyType.None;
+                    ushort hobbyBuilding = 0;
+                    byte hobbyDays = 0;
+                    float hobbyStartHour = 0;
+
+                    if (chunkVersion >= 10)
+                    {
+                        hobbyType = (HobbyType)StorageData.ReadByte(chunkBytes, ref index);
+                        hobbyBuilding = StorageData.ReadUInt16(chunkBytes, ref index);
+                        hobbyDays = StorageData.ReadByte(chunkBytes, ref index);
+                        hobbyStartHour = StorageData.ReadFloat(chunkBytes, ref index);
+                    }
+
                     schedule.UpdateScheduleState(scheduledState, lastScheduledState, scheduledStateTime, lastScheduledMealType, scheduledMealType, lastScheduledMealEndTime, scheduledMealEndTime, ActiveTravelState);
                     schedule.UpdateTravelTimeToWork(travelTimeToWork);
                     schedule.UpdateTravelTimeToSchool(travelTimeToSchool);
@@ -279,6 +292,7 @@ namespace RealTime.Serializer
                     schedule.UpdateSchoolClass(schoolClass, schoolClassStartTime, schoolClassEndTime);
                     schedule.UpdateMealData(MealsConsumedToday, MealHistoryDay, SnacksEatenToday, LastSnackTime);
                     schedule.UpdateLastScheduledVisitType(LastScheduledVisitType);
+                    schedule.UpdateHobby(hobbyType, hobbyBuilding, hobbyDays, hobbyStartHour);
 
                     if (schedule.WorkShift == WorkShift.Assigned && citizens[citizenId].m_workBuilding != 0 && shiftIndex != -1)
                     {
@@ -377,6 +391,11 @@ namespace RealTime.Serializer
             StorageData.WriteFloat(schedule.SchoolClassStartTime, Data);
             StorageData.WriteFloat(schedule.SchoolClassEndTime, Data);
             StorageData.WriteInt32((int)schedule.LastScheduledVisitType, Data);
+
+            StorageData.WriteByte((byte)schedule.HobbyType, Data);
+            StorageData.WriteUInt16(schedule.HobbyBuilding, Data);
+            StorageData.WriteByte(schedule.HobbyDays, Data);
+            StorageData.WriteFloat(schedule.HobbyStartHour, Data);
 
             StorageData.WriteUInt32(uiTUPLE_END, Data);
         }

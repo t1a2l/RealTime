@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="Отиди да ядосва" />
   <translation id="ActiveTravelState.GoToMeal" value="Отиване да хранене" />
   <translation id="CurrentState.EatMeal" value="Хранене" />
-  <translation id="ActiveTravelState.GoToParty" value="Отива на парти" />
-  <translation id="CurrentState.Partying" value="Купонясва" />
   <translation id="ActiveTravelState.GoToHotel" value="Отива към хотела" />
   <translation id="CurrentState.AtHotel" value="В хотела" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="Отива на бизнес среща" />
   <translation id="CurrentState.InBusinessMeeting" value="На бизнес среща" />
-  <translation id="ActiveTravelState.GoToNature" value="Отива сред природата" />
-  <translation id="CurrentState.EnjoyingNature" value="Наслаждава се на природата" />
   <translation id="CurrentState.LeavingCity" value="Напуска града" />
   <translation id="CurrentState.Evacuating" value="Евакуира се" />
   <translation id="CurrentState.InTransition" value="На път" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="обяд" />
   <translation id="MealType.Supper" value="вечеря" />
   <translation id="MealType.Other" value="закуска" />
+  <translation id="LeisureActivity.HavingFun" value="Забавлява се" />
+  <translation id="LeisureActivity.Partying" value="Купонясва" />
+  <translation id="LeisureActivity.HavingDrink" value="Пие питие" />
+  <translation id="LeisureActivity.SingingKaraoke" value="Пее караоке" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="Смее се на шеги" />
+  <translation id="LeisureActivity.Bowling" value="Играе боулинг" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="Играе аркадни игри" />
+  <translation id="LeisureActivity.Swimming" value="Плува" />
+  <translation id="LeisureActivity.WorkingOut" value="Тренира" />
+  <translation id="LeisureActivity.GettingPampered" value="Разкрасява се" />
+  <translation id="LeisureActivity.HavingCoffee" value="Пие кафе" />
+  <translation id="LeisureActivity.DiningOut" value="Вечеря навън" />
+  <translation id="ParkActivity.Generic" value="Наслаждава се на парка" />
+  <translation id="ParkActivity.Playground" value="Играе на детската площадка" />
+  <translation id="ParkActivity.DogPark" value="Разхожда кучето" />
+  <translation id="ParkActivity.Plaza" value="Прекарва време на площада" />
+  <translation id="ParkActivity.Garden" value="Разхожда се в градината" />
+  <translation id="ParkActivity.Sports" value="Спортува" />
+  <translation id="ScheduledState.GoToHobby" value="Отиди на хоби" />
+  <translation id="ActiveTravelState.GoToHobby" value="Отива на хоби" />
+  <translation id="CurrentState.AtHobby" value="На хоби" />
+  <translation id="HobbyType.Sport" value="Спортна тренировка" />
+  <translation id="HobbyType.Fitness" value="Тренировка във фитнеса" />
+  <translation id="HobbyType.Study" value="Курс в библиотеката" />
+  <translation id="AtHobby.Sport" value="На спортна тренировка" />
+  <translation id="AtHobby.Fitness" value="Тренира във фитнеса" />
+  <translation id="AtHobby.Study" value="На курс в библиотеката" />
   <translation id="WorkShift.Assigned" value="Назначен на смяна" />
   <translation id="WorkStatus.OnVacation" value="(отпуск от работа: {0} дни)" />
   <translation id="SchoolClass.DayClass" value="Назначен на дневен клас" />

@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="음식을 먹으러 가기" />
   <translation id="ActiveTravelState.GoToMeal" value="음식을 먹으러 가는 중" />
   <translation id="CurrentState.EatMeal" value="식사 중" />
-  <translation id="ActiveTravelState.GoToParty" value="파티에 가는 중" />
-  <translation id="CurrentState.Partying" value="파티 중" />
   <translation id="ActiveTravelState.GoToHotel" value="호텔로 가는 중" />
   <translation id="CurrentState.AtHotel" value="호텔에 있음" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="비즈니스 미팅에 가는 중" />
   <translation id="CurrentState.InBusinessMeeting" value="비즈니스 미팅 중" />
-  <translation id="ActiveTravelState.GoToNature" value="자연을 즐기러 가는 중" />
-  <translation id="CurrentState.EnjoyingNature" value="자연을 즐기는 중" />
   <translation id="CurrentState.LeavingCity" value="도시를 떠나는 중" />
   <translation id="CurrentState.Evacuating" value="대피 중" />
   <translation id="CurrentState.InTransition" value="이동 중" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="점심 식사" />
   <translation id="MealType.Supper" value="저녁 식사" />
   <translation id="MealType.Other" value="간식" />
+  <translation id="LeisureActivity.HavingFun" value="즐기는 중" />
+  <translation id="LeisureActivity.Partying" value="파티 중" />
+  <translation id="LeisureActivity.HavingDrink" value="한잔하는 중" />
+  <translation id="LeisureActivity.SingingKaraoke" value="노래방에서 노래하는 중" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="농담에 웃는 중" />
+  <translation id="LeisureActivity.Bowling" value="볼링 치는 중" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="오락실 게임 중" />
+  <translation id="LeisureActivity.Swimming" value="수영하는 중" />
+  <translation id="LeisureActivity.WorkingOut" value="운동하는 중" />
+  <translation id="LeisureActivity.GettingPampered" value="관리받는 중" />
+  <translation id="LeisureActivity.HavingCoffee" value="커피 마시는 중" />
+  <translation id="LeisureActivity.DiningOut" value="외식하는 중" />
+  <translation id="ParkActivity.Generic" value="공원을 즐기는 중" />
+  <translation id="ParkActivity.Playground" value="놀이터에서 노는 중" />
+  <translation id="ParkActivity.DogPark" value="개를 산책시키는 중" />
+  <translation id="ParkActivity.Plaza" value="광장에서 시간을 보내는 중" />
+  <translation id="ParkActivity.Garden" value="정원을 산책하는 중" />
+  <translation id="ParkActivity.Sports" value="운동하는 중" />
+  <translation id="ScheduledState.GoToHobby" value="취미 활동 가기" />
+  <translation id="ActiveTravelState.GoToHobby" value="취미 활동 가는 중" />
+  <translation id="CurrentState.AtHobby" value="취미 활동 중" />
+  <translation id="HobbyType.Sport" value="스포츠 연습" />
+  <translation id="HobbyType.Fitness" value="헬스장 운동" />
+  <translation id="HobbyType.Study" value="도서관 강좌" />
+  <translation id="AtHobby.Sport" value="스포츠 연습 중" />
+  <translation id="AtHobby.Fitness" value="헬스장에서 운동하는 중" />
+  <translation id="AtHobby.Study" value="도서관 강좌 수강 중" />
   <translation id="WorkShift.Assigned" value="근무 교대로 배정됨" />
   <translation id="WorkStatus.OnVacation" value="(업무 휴가: {0}일)" />
   <translation id="SchoolClass.DayClass" value="주간 수업으로 배정됨" />

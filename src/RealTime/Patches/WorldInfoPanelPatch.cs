@@ -132,8 +132,8 @@ namespace RealTime.Patches
                 if (RealTimeTouristAI != null && LocalizationProvider != null && RealTimeTouristAI.TryGetTouristState(citizenId, out var touristState))
                 {
                     var state = touristState.State;
-                    bool isTravelState = state is TouristState.GoShopping or TouristState.GoToRelax or TouristState.GoToParty
-                        or TouristState.GoToHotel or TouristState.GoToBusinessMeeting or TouristState.GoToNature
+                    bool isTravelState = state is TouristState.GoShopping or TouristState.GoToRelax
+                        or TouristState.GoToHotel or TouristState.GoToBusinessMeeting
                         or TouristState.GoToMeal or TouristState.GoToShelter;
 
                     string currentStateAction = LocalizationProvider.Translate((isTravelState ? "ActiveTravelState." : TranslationKeys.CurrentState + ".") + state);
@@ -144,6 +144,22 @@ namespace RealTime.Patches
                         if (!string.IsNullOrEmpty(mealType))
                         {
                             currentStateAction += " " + mealType;
+                        }
+                    }
+                    else if (state == TouristState.Relaxing)
+                    {
+                        ref var tourist = ref Singleton<CitizenManager>.instance.m_citizens.m_buffer[citizenId];
+                        if (tourist.CurrentLocation == Citizen.Location.Visit)
+                        {
+                            string activityKey = BuildingManagerConnection.GetRelaxActivityKey(tourist.m_visitBuilding);
+                            if (activityKey != null)
+                            {
+                                string activity = LocalizationProvider.Translate(activityKey);
+                                if (!string.IsNullOrEmpty(activity))
+                                {
+                                    currentStateAction = activity;
+                                }
+                            }
                         }
                     }
 

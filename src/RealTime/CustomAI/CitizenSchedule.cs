@@ -128,6 +128,21 @@ namespace RealTime.CustomAI
         /// <summary>Gets the last scheduled visit type</summary>
         public VisitType LastScheduledVisitType { get; private set; }
 
+        /// <summary>Gets the citizen's weekly hobby type.</summary>
+        public HobbyType HobbyType { get; private set; }
+
+        /// <summary>Gets the building where the citizen does their hobby (0 if not found yet).</summary>
+        public ushort HobbyBuilding { get; private set; }
+
+        /// <summary>Gets the days of the week of the hobby, one bit per <see cref="DayOfWeek"/>.</summary>
+        public byte HobbyDays { get; private set; }
+
+        /// <summary>Gets the hour of the day when the hobby session starts.</summary>
+        public float HobbyStartHour { get; private set; }
+
+        /// <summary>Gets a value indicating whether the citizen has a weekly hobby.</summary>
+        public readonly bool HasHobby => HobbyType != HobbyType.None && HobbyType != HobbyType.NoHobby;
+
         /// <summary>Gets the number of meals eaten out today.</summary>
         public readonly byte MealsEatenOutToday
         {
@@ -407,6 +422,28 @@ namespace RealTime.CustomAI
 
             UpdateSchoolClass(schoolClass, schoolBegin, schoolEnd);
         }
+
+        /// <summary>Updates the hobby data for this citizen's schedule.</summary>
+        /// <param name="hobbyType">The citizen's hobby type.</param>
+        /// <param name="hobbyBuilding">The building where the citizen does their hobby.</param>
+        /// <param name="hobbyDays">The days of the week of the hobby, one bit per <see cref="DayOfWeek"/>.</param>
+        /// <param name="hobbyStartHour">The hour of the day when the hobby session starts.</param>
+        public void UpdateHobby(HobbyType hobbyType, ushort hobbyBuilding, byte hobbyDays, float hobbyStartHour)
+        {
+            HobbyType = hobbyType;
+            HobbyBuilding = hobbyBuilding;
+            HobbyDays = hobbyDays;
+            HobbyStartHour = hobbyStartHour;
+        }
+
+        /// <summary>Updates the hobby building for this citizen's schedule.</summary>
+        /// <param name="hobbyBuilding">The building where the citizen does their hobby.</param>
+        public void UpdateHobbyBuilding(ushort hobbyBuilding) => HobbyBuilding = hobbyBuilding;
+
+        /// <summary>Checks if the citizen has a hobby session on the specified day of the week.</summary>
+        /// <param name="day">The day of the week.</param>
+        /// <returns>True if the citizen has a hobby session on that day.</returns>
+        public readonly bool HasHobbyOn(DayOfWeek day) => HasHobby && (HobbyDays & (1 << (int)day)) != 0;
 
         /// <summary>Updates the last scheduled visit type.</summary>
         /// <param name="lastScheduledVisitType">The visit type to update.</param>

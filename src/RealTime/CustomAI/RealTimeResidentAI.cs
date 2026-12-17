@@ -270,6 +270,14 @@ namespace RealTime.CustomAI
                         return;
                     }
 
+                    if (schedule.ActiveTravelState == ResidentState.GoToHobby)
+                    {
+                        StartHobbySession(ref schedule, citizenId);
+                        schedule.ClearActiveTravelState();
+                        schedule.DepartureTime = default;
+                        return;
+                    }
+
                     switch (buildingService)
                     {
                         case ItemClass.Service.Beautification:
@@ -466,6 +474,7 @@ namespace RealTime.CustomAI
             schedule.TriedNightVisit = false;
 
             ProcessVacation(citizenId);
+            TryAssignHobby(citizenId);
         }
 
         /// <summary>

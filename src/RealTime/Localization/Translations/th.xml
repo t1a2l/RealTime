@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="ไปทานอาหาร" />
   <translation id="ActiveTravelState.GoToMeal" value="กำลังไปทานอาหาร" />
   <translation id="CurrentState.EatMeal" value="กำลังทานอาหาร" />
-  <translation id="ActiveTravelState.GoToParty" value="กำลังไปงานปาร์ตี้" />
-  <translation id="CurrentState.Partying" value="กำลังปาร์ตี้" />
   <translation id="ActiveTravelState.GoToHotel" value="กำลังไปโรงแรม" />
   <translation id="CurrentState.AtHotel" value="อยู่ที่โรงแรม" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="กำลังไปประชุมธุรกิจ" />
   <translation id="CurrentState.InBusinessMeeting" value="อยู่ในการประชุมธุรกิจ" />
-  <translation id="ActiveTravelState.GoToNature" value="กำลังไปเที่ยวธรรมชาติ" />
-  <translation id="CurrentState.EnjoyingNature" value="กำลังเพลิดเพลินกับธรรมชาติ" />
   <translation id="CurrentState.LeavingCity" value="กำลังออกจากเมือง" />
   <translation id="CurrentState.Evacuating" value="กำลังอพยพ" />
   <translation id="CurrentState.InTransition" value="กำลังเดินทาง" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="อาหารกลางวัน" />
   <translation id="MealType.Supper" value="อาหารเย็น" />
   <translation id="MealType.Other" value="อาหารว่าง" />
+  <translation id="LeisureActivity.HavingFun" value="กำลังสนุก" />
+  <translation id="LeisureActivity.Partying" value="กำลังปาร์ตี้" />
+  <translation id="LeisureActivity.HavingDrink" value="กำลังดื่ม" />
+  <translation id="LeisureActivity.SingingKaraoke" value="กำลังร้องคาราโอเกะ" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="กำลังหัวเราะกับมุกตลก" />
+  <translation id="LeisureActivity.Bowling" value="กำลังเล่นโบว์ลิ่ง" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="กำลังเล่นเกมอาร์เคด" />
+  <translation id="LeisureActivity.Swimming" value="กำลังว่ายน้ำ" />
+  <translation id="LeisureActivity.WorkingOut" value="กำลังออกกำลังกาย" />
+  <translation id="LeisureActivity.GettingPampered" value="กำลังเสริมสวย" />
+  <translation id="LeisureActivity.HavingCoffee" value="กำลังดื่มกาแฟ" />
+  <translation id="LeisureActivity.DiningOut" value="กำลังทานอาหารนอกบ้าน" />
+  <translation id="ParkActivity.Generic" value="กำลังเพลิดเพลินกับสวนสาธารณะ" />
+  <translation id="ParkActivity.Playground" value="กำลังเล่นที่สนามเด็กเล่น" />
+  <translation id="ParkActivity.DogPark" value="กำลังพาสุนัขเดินเล่น" />
+  <translation id="ParkActivity.Plaza" value="กำลังพักผ่อนที่ลานกว้าง" />
+  <translation id="ParkActivity.Garden" value="กำลังเดินเล่นในสวน" />
+  <translation id="ParkActivity.Sports" value="กำลังเล่นกีฬา" />
+  <translation id="ScheduledState.GoToHobby" value="ไปทำงานอดิเรก" />
+  <translation id="ActiveTravelState.GoToHobby" value="กำลังไปทำงานอดิเรก" />
+  <translation id="CurrentState.AtHobby" value="กำลังทำงานอดิเรก" />
+  <translation id="HobbyType.Sport" value="ฝึกกีฬา" />
+  <translation id="HobbyType.Fitness" value="เข้ายิม" />
+  <translation id="HobbyType.Study" value="เรียนที่ห้องสมุด" />
+  <translation id="AtHobby.Sport" value="กำลังฝึกกีฬา" />
+  <translation id="AtHobby.Fitness" value="กำลังออกกำลังกายที่ยิม" />
+  <translation id="AtHobby.Study" value="กำลังเรียนที่ห้องสมุด" />
   <translation id="WorkShift.Assigned" value="มอบหมายให้ทำงานกะนี้" />  
   <translation id="WorkStatus.OnVacation" value="(ลาจากงาน: {0} วัน)" />
   <translation id="SchoolClass.DayClass" value="มอบหมายให้เรียนเวลากลางวัน" />

@@ -467,6 +467,11 @@ namespace RealTime.CustomAI
                 }
             }
 
+            if (ScheduleHobby(ref schedule, citizenId, ref citizen))
+            {
+                return true;
+            }
+
             if (ShouldStayHomeUntilMorning(ref schedule))
             {
                 schedule.Schedule(ResidentState.Unknown, GetNextWakeUpTime());
@@ -572,6 +577,10 @@ namespace RealTime.CustomAI
 
                 case ResidentState.GoToPostOffice:
                     executed = DoScheduledPostOfficeVisit(ref schedule, instance, citizenId, ref citizen);
+                    break;
+
+                case ResidentState.GoToHobby when schedule.CurrentState != ResidentState.AtHobby:
+                    executed = DoScheduledHobby(ref schedule, instance, citizenId, ref citizen);
                     break;
 
                 case ResidentState.GoToShelter when schedule.CurrentState != ResidentState.InShelter:

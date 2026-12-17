@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="去吃饭" />
   <translation id="ActiveTravelState.GoToMeal" value="正在去吃饭" />
   <translation id="CurrentState.EatMeal" value="吃饭中" />
-  <translation id="ActiveTravelState.GoToParty" value="正在去参加派对" />
-  <translation id="CurrentState.Partying" value="正在参加派对" />
   <translation id="ActiveTravelState.GoToHotel" value="正在去酒店" />
   <translation id="CurrentState.AtHotel" value="在酒店" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="正在去商务会议" />
   <translation id="CurrentState.InBusinessMeeting" value="正在开商务会议" />
-  <translation id="ActiveTravelState.GoToNature" value="正在去亲近自然" />
-  <translation id="CurrentState.EnjoyingNature" value="正在享受自然" />
   <translation id="CurrentState.LeavingCity" value="正在离开城市" />
   <translation id="CurrentState.Evacuating" value="正在疏散" />
   <translation id="CurrentState.InTransition" value="在路上" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="午餐" />
   <translation id="MealType.Supper" value="晚餐" />
   <translation id="MealType.Other" value="小食" />
+  <translation id="LeisureActivity.HavingFun" value="正在玩乐" />
+  <translation id="LeisureActivity.Partying" value="正在狂欢" />
+  <translation id="LeisureActivity.HavingDrink" value="正在喝一杯" />
+  <translation id="LeisureActivity.SingingKaraoke" value="正在唱卡拉OK" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="正在听笑话大笑" />
+  <translation id="LeisureActivity.Bowling" value="正在打保龄球" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="正在玩街机" />
+  <translation id="LeisureActivity.Swimming" value="正在游泳" />
+  <translation id="LeisureActivity.WorkingOut" value="正在健身" />
+  <translation id="LeisureActivity.GettingPampered" value="正在美容" />
+  <translation id="LeisureActivity.HavingCoffee" value="正在喝咖啡" />
+  <translation id="LeisureActivity.DiningOut" value="正在外出就餐" />
+  <translation id="ParkActivity.Generic" value="正在享受公园" />
+  <translation id="ParkActivity.Playground" value="正在游乐场玩耍" />
+  <translation id="ParkActivity.DogPark" value="正在遛狗" />
+  <translation id="ParkActivity.Plaza" value="正在广场闲逛" />
+  <translation id="ParkActivity.Garden" value="正在花园散步" />
+  <translation id="ParkActivity.Sports" value="正在运动" />
+  <translation id="ScheduledState.GoToHobby" value="去做爱好" />
+  <translation id="ActiveTravelState.GoToHobby" value="正在去做爱好" />
+  <translation id="CurrentState.AtHobby" value="正在做爱好" />
+  <translation id="HobbyType.Sport" value="体育训练" />
+  <translation id="HobbyType.Fitness" value="健身房锻炼" />
+  <translation id="HobbyType.Study" value="图书馆课程" />
+  <translation id="AtHobby.Sport" value="正在体育训练" />
+  <translation id="AtHobby.Fitness" value="正在健身房锻炼" />
+  <translation id="AtHobby.Study" value="正在图书馆上课" />
   <translation id="WorkShift.Assigned" value="分配至班次" />
   <translation id="WorkStatus.OnVacation" value="(休假中: {0} 天)" />
   <translation id="SchoolClass.DayClass" value="分配至日班" />

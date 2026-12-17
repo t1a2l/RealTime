@@ -6,6 +6,7 @@ namespace RealTime.GameConnection
     using System.Collections.Generic;
     using System.Linq;
     using ColossalFramework;
+    using RealTime.CustomAI;
     using UnityEngine;
 
     /// <summary>
@@ -39,6 +40,27 @@ namespace RealTime.GameConnection
         ];
 
         private static readonly PrefabCache HotelCache = new();
+
+        private static readonly PrefabCache LeisureActivityCache = new();
+
+        // Checked in order against the prefab name (lowercase, letters only), so "comedyclub" is matched before "nightclub".
+        private static readonly KeyValuePair<string, LeisureActivity>[] LeisureActivityNames =
+        [
+            new("comedy", LeisureActivity.LaughingAtJokes),
+            new("karaoke", LeisureActivity.SingingKaraoke),
+            new("nightclub", LeisureActivity.Partying),
+            new("beachbar", LeisureActivity.Partying),
+            new("pub", LeisureActivity.HavingDrink),
+            new("bowling", LeisureActivity.Bowling),
+            new("arcade", LeisureActivity.PlayingArcadeGames),
+            new("pool", LeisureActivity.Swimming),
+            new("gym", LeisureActivity.WorkingOut),
+            new("beauty", LeisureActivity.GettingPampered),
+            new("salon", LeisureActivity.GettingPampered),
+            new("cafe", LeisureActivity.HavingCoffee),
+            new("restaurant", LeisureActivity.DiningOut),
+            new("terrace", LeisureActivity.DiningOut),
+        ];
 
         /// <summary>Gets the class type of the building with specified ID.</summary>
         /// <param name="buildingId">The ID of the building to get the class type of.</param>
@@ -461,6 +483,120 @@ namespace RealTime.GameConnection
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Gets the leisure activity of the commercial building with specified ID, based on its prefab name.
+        /// </summary>
+        /// <param name="buildingId">The building ID to check.</param>
+        /// <returns>
+        ///   The leisure activity of the building, <see cref="LeisureActivity.HavingFun"/> for commercial buildings
+        ///   with an unknown prefab name, or <see cref="LeisureActivity.None"/> for non commercial buildings.
+        /// </returns>
+        public static LeisureActivity GetLeisureActivity(ushort buildingId)
+        {
+            if (buildingId == 0)
+            {
+                return LeisureActivity.None;
+            }
+
+            return GetLeisureActivity(BuildingManager.instance.m_buildings.m_buffer[buildingId].Info);
+        }
+
+        /// <summary>
+        /// Gets the leisure activity of the specified commercial building prefab, based on its prefab name.
+        /// </summary>
+        /// <param name="info">The building prefab.</param>
+        /// <returns>
+        ///   The leisure activity of the prefab, <see cref="LeisureActivity.HavingFun"/> for commercial prefabs
+        ///   with an unknown name, or <see cref="LeisureActivity.None"/> for non commercial prefabs.
+        /// </returns>
+        public static LeisureActivity GetLeisureActivity(BuildingInfo info)
+        {
+            if (info == null || info.m_class.m_service != ItemClass.Service.Commercial)
+            {
+                return LeisureActivity.None;
+            }
+
+            // Performance: the answer depends only on the prefab – computed once per prefab.
+            if (LeisureActivityCache.TryGet(info, out byte cached))
+            {
+                return (LeisureActivity)cached;
+            }
+
+            var result = GetLeisureActivityFromPrefabName(info.name);
+            LeisureActivityCache.Set(info, (byte)result);
+            return result;
+        }
+
+        /// <summary>
+        /// Gets the translation key of what a relaxing citizen does in the building with specified ID:
+        /// a leisure activity for commercial buildings, or a park activity for parks.
+        /// </summary>
+        /// <param name="buildingId">The building ID to check.</param>
+        /// <returns>The translation key, or <c>null</c> when the building has no specific activity.</returns>
+        public static string GetRelaxActivityKey(ushort buildingId)
+        {
+            var leisureActivity = GetLeisureActivity(buildingId);
+            if (leisureActivity != LeisureActivity.None)
+            {
+                return "LeisureActivity." + leisureActivity;
+            }
+
+            if (buildingId != 0 && RealTime.Managers.ParkBuildingTypesManager.ParkBuildingTypeExist(buildingId))
+            {
+                var parkBuildingType = RealTime.Managers.ParkBuildingTypesManager.GetParkBuildingType(buildingId);
+                if (parkBuildingType != ParkBuildingType.None)
+                {
+                    return "ParkActivity." + parkBuildingType;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Gets the leisure activity that matches the specified prefab name.
+        /// </summary>
+        /// <param name="prefabName">The prefab name (not the building name the player can change).</param>
+        /// <returns>The matching leisure activity, or <see cref="LeisureActivity.HavingFun"/> when no name matches.</returns>
+        private static LeisureActivity GetLeisureActivityFromPrefabName(string prefabName)
+        {
+            string name = NormalizePrefabName(prefabName);
+
+            for (int i = 0; i < LeisureActivityNames.Length; i++)
+            {
+                if (name.Contains(LeisureActivityNames[i].Key))
+                {
+                    return LeisureActivityNames[i].Value;
+                }
+            }
+
+            return LeisureActivity.HavingFun;
+        }
+
+        /// <summary>
+        /// Lowercases the prefab name and keeps only the letters, so "NightClub", "night_club" and "Night Club 02" are the same.
+        /// </summary>
+        /// <param name="prefabName">The prefab name.</param>
+        /// <returns>The normalized prefab name.</returns>
+        public static string NormalizePrefabName(string prefabName)
+        {
+            if (string.IsNullOrEmpty(prefabName))
+            {
+                return string.Empty;
+            }
+
+            var result = new System.Text.StringBuilder(prefabName.Length);
+            foreach (char c in prefabName)
+            {
+                if (char.IsLetter(c))
+                {
+                    result.Append(char.ToLowerInvariant(c));
+                }
+            }
+
+            return result.ToString();
         }
 
         /// <summary>

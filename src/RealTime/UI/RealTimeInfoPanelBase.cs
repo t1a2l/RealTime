@@ -7,6 +7,7 @@ namespace RealTime.UI
     using ColossalFramework;
     using ColossalFramework.UI;
     using RealTime.CustomAI;
+    using RealTime.GameConnection;
     using SkyTools.Localization;
     using SkyTools.Tools;
     using SkyTools.UI;
@@ -170,7 +171,9 @@ namespace RealTime.UI
                 left.ScheduledMealType != right.ScheduledMealType ||
                 left.LastScheduledMealType != right.LastScheduledMealType ||
                 left.ScheduledStateTime != right.ScheduledStateTime ||
-                left.VacationDaysLeft != right.VacationDaysLeft)
+                left.VacationDaysLeft != right.VacationDaysLeft ||
+                left.HobbyType != right.HobbyType ||
+                left.HobbyBuilding != right.HobbyBuilding)
             {
                 return false;
             }
@@ -266,12 +269,34 @@ namespace RealTime.UI
                         currentStateAction += " " + mealType;
                     }
                 }
+                else if (schedule.CurrentState == ResidentState.AtHobby && schedule.HasHobby)
+                {
+                    string hobby = localizationProvider.Translate("AtHobby." + schedule.HobbyType);
+                    if (!string.IsNullOrEmpty(hobby))
+                    {
+                        currentStateAction = hobby;
+                    }
+                }
+                else if (schedule.CurrentState == ResidentState.Relaxing && citizen.CurrentLocation == Citizen.Location.Visit && schedule.Hint != ScheduleHint.AttendingEvent)
+                {
+                    string activityKey = BuildingManagerConnection.GetRelaxActivityKey(citizen.m_visitBuilding);
+                    if (activityKey != null)
+                    {
+                        string activity = localizationProvider.Translate(activityKey);
+                        if (!string.IsNullOrEmpty(activity))
+                        {
+                            currentStateAction = activity;
+                        }
+                    }
+                }
             }
 
             AppendTranslatedLine(info, ref labelHeight, currentStateLabel, currentStateAction);
 
             // School / work info (unchanged in spirit)
             AppendSchoolOrWorkInfo(info, ref labelHeight, citizen, ref schedule);
+
+            AppendHobbyInfo(info, ref labelHeight, ref schedule);
 
             scheduleLabel.height = labelHeight;
             scheduleLabel.text = info.ToString();
@@ -366,6 +391,41 @@ namespace RealTime.UI
                     info.AppendFormat(vacation, schedule.VacationDaysLeft);
                 }
             }
+        }
+
+        private void AppendHobbyInfo(StringBuilder info, ref float labelHeight, ref CitizenSchedule schedule)
+        {
+            if (!schedule.HasHobby || schedule.HobbyBuilding == 0)
+            {
+                return;
+            }
+
+            string hobby = localizationProvider.Translate("HobbyType." + schedule.HobbyType);
+            if (string.IsNullOrEmpty(hobby))
+            {
+                return;
+            }
+
+            string[] dayNames = localizationProvider.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
+            var days = new StringBuilder();
+            for (int day = 0; day < 7; day++)
+            {
+                // Start the week on Monday
+                int dayOfWeek = (day + 1) % 7;
+                if ((schedule.HobbyDays & (1 << dayOfWeek)) != 0)
+                {
+                    if (days.Length > 0)
+                    {
+                        days.Append(", ");
+                    }
+
+                    days.Append(dayNames[dayOfWeek]);
+                }
+            }
+
+            string startHour = DateTime.Now.FutureHour(schedule.HobbyStartHour).ToString("t", localizationProvider.CurrentCulture);
+
+            AppendLine(info, ref labelHeight, null, hobby + " (" + days + "): " + startHour);
         }
 
         private static bool TryGetCitizenInstance(uint citizenId, Citizen citizen, out CitizenInstance instance)

@@ -121,7 +121,11 @@ namespace RealTime.Managers
         {
             if (BuildingManagerConnection.IsAllowedCommercialBuildingType(buildingID) && !CommercialBuildingTypeExist(buildingID))
             {
-                if (buildingInfo.m_class.m_subService == ItemClass.SubService.CommercialLeisure || buildingInfo.m_class.m_subService == ItemClass.SubService.CommercialTourist)
+                if (BuildingManagerConnection.NormalizePrefabName(buildingInfo.name).Contains("souvenir"))
+                {
+                    CreateCommercialBuildingType(buildingID, CommercialBuildingType.Shopping);
+                }
+                else if (buildingInfo.m_class.m_subService == ItemClass.SubService.CommercialLeisure || buildingInfo.m_class.m_subService == ItemClass.SubService.CommercialTourist)
                 {
                     CreateCommercialBuildingType(buildingID, CommercialBuildingType.Entertainment | CommercialBuildingType.Food);
                 }

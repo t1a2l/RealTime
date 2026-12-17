@@ -345,14 +345,10 @@
   <translation id="ScheduledState.GoToMeal" value="食事に行く" />
   <translation id="ActiveTravelState.GoToMeal" value="食事に向かう中" />
   <translation id="CurrentState.EatMeal" value="食事中" />
-  <translation id="ActiveTravelState.GoToParty" value="パーティーに向かっています" />
-  <translation id="CurrentState.Partying" value="パーティー中" />
   <translation id="ActiveTravelState.GoToHotel" value="ホテルに向かっています" />
   <translation id="CurrentState.AtHotel" value="ホテルにいます" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="商談に向かっています" />
   <translation id="CurrentState.InBusinessMeeting" value="商談中" />
-  <translation id="ActiveTravelState.GoToNature" value="自然を楽しみに向かっています" />
-  <translation id="CurrentState.EnjoyingNature" value="自然を楽しんでいます" />
   <translation id="CurrentState.LeavingCity" value="街を離れています" />
   <translation id="CurrentState.Evacuating" value="避難中" />
   <translation id="CurrentState.InTransition" value="移動中" />
@@ -360,6 +356,33 @@
   <translation id="MealType.Lunch" value="昼食" />
   <translation id="MealType.Supper" value="夕食" />
   <translation id="MealType.Other" value="軽食" />
+  <translation id="LeisureActivity.HavingFun" value="楽しんでいます" />
+  <translation id="LeisureActivity.Partying" value="パーティー中" />
+  <translation id="LeisureActivity.HavingDrink" value="一杯飲んでいます" />
+  <translation id="LeisureActivity.SingingKaraoke" value="カラオケで歌っています" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="ジョークで笑っています" />
+  <translation id="LeisureActivity.Bowling" value="ボウリング中" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="アーケードゲームで遊んでいます" />
+  <translation id="LeisureActivity.Swimming" value="泳いでいます" />
+  <translation id="LeisureActivity.WorkingOut" value="トレーニング中" />
+  <translation id="LeisureActivity.GettingPampered" value="エステ中" />
+  <translation id="LeisureActivity.HavingCoffee" value="コーヒーを飲んでいます" />
+  <translation id="LeisureActivity.DiningOut" value="外食中" />
+  <translation id="ParkActivity.Generic" value="公園を楽しんでいます" />
+  <translation id="ParkActivity.Playground" value="遊び場で遊んでいます" />
+  <translation id="ParkActivity.DogPark" value="犬の散歩中" />
+  <translation id="ParkActivity.Plaza" value="広場でくつろいでいます" />
+  <translation id="ParkActivity.Garden" value="庭園を散策中" />
+  <translation id="ParkActivity.Sports" value="スポーツ中" />
+  <translation id="ScheduledState.GoToHobby" value="趣味に行く" />
+  <translation id="ActiveTravelState.GoToHobby" value="趣味に向かっています" />
+  <translation id="CurrentState.AtHobby" value="趣味の最中" />
+  <translation id="HobbyType.Sport" value="スポーツ練習" />
+  <translation id="HobbyType.Fitness" value="ジム" />
+  <translation id="HobbyType.Study" value="図書館の講座" />
+  <translation id="AtHobby.Sport" value="スポーツ練習中" />
+  <translation id="AtHobby.Fitness" value="ジムでトレーニング中" />
+  <translation id="AtHobby.Study" value="図書館で講座を受講中" />
   <translation id="WorkShift.Assigned" value="シフトに割り当てられました" />
   <translation id="WorkStatus.OnVacation" value="(仕事の休暇: {0}日)" />
   <translation id="SchoolClass.DayClass" value="昼間クラスに割り当てられました" />

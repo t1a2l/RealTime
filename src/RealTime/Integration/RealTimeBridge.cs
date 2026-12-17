@@ -95,6 +95,8 @@ namespace RealTime.Integration
                 case ResidentState.AtWork:
                 case ResidentState.GoToSchool:
                 case ResidentState.AtSchool:
+                case ResidentState.GoToHobby:
+                case ResidentState.AtHobby:
                 case ResidentState.Evacuating:
                 case ResidentState.GoToShelter:
                 case ResidentState.InShelter:

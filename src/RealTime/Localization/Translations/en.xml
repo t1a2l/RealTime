@@ -349,14 +349,10 @@
   <translation id="ScheduledState.GoToMeal" value="Go eat" />
   <translation id="ActiveTravelState.GoToMeal" value="Going to eat" />
   <translation id="CurrentState.EatMeal" value="Eating" />
-  <translation id="ActiveTravelState.GoToParty" value="Going to a party" />
-  <translation id="CurrentState.Partying" value="Partying" />
   <translation id="ActiveTravelState.GoToHotel" value="Going to the hotel" />
   <translation id="CurrentState.AtHotel" value="At the hotel" />
   <translation id="ActiveTravelState.GoToBusinessMeeting" value="Going to a business meeting" />
   <translation id="CurrentState.InBusinessMeeting" value="In a business meeting" />
-  <translation id="ActiveTravelState.GoToNature" value="Going to enjoy nature" />
-  <translation id="CurrentState.EnjoyingNature" value="Enjoying nature" />
   <translation id="CurrentState.LeavingCity" value="Leaving the city" />
   <translation id="CurrentState.Evacuating" value="Evacuating" />
   <translation id="CurrentState.InTransition" value="On the way" />
@@ -364,6 +360,33 @@
   <translation id="MealType.Lunch" value="lunch" />
   <translation id="MealType.Supper" value="supper" />
   <translation id="MealType.Other" value="a snack" />
+  <translation id="LeisureActivity.HavingFun" value="Having fun" />
+  <translation id="LeisureActivity.Partying" value="Partying" />
+  <translation id="LeisureActivity.HavingDrink" value="Having a drink" />
+  <translation id="LeisureActivity.SingingKaraoke" value="Singing karaoke" />
+  <translation id="LeisureActivity.LaughingAtJokes" value="Laughing at jokes" />
+  <translation id="LeisureActivity.Bowling" value="Bowling" />
+  <translation id="LeisureActivity.PlayingArcadeGames" value="Playing arcade games" />
+  <translation id="LeisureActivity.Swimming" value="Swimming" />
+  <translation id="LeisureActivity.WorkingOut" value="Working out" />
+  <translation id="LeisureActivity.GettingPampered" value="Getting pampered" />
+  <translation id="LeisureActivity.HavingCoffee" value="Having a coffee" />
+  <translation id="LeisureActivity.DiningOut" value="Dining out" />
+  <translation id="ParkActivity.Generic" value="Enjoying the park" />
+  <translation id="ParkActivity.Playground" value="Playing at the playground" />
+  <translation id="ParkActivity.DogPark" value="Walking the dog" />
+  <translation id="ParkActivity.Plaza" value="Hanging out at the plaza" />
+  <translation id="ParkActivity.Garden" value="Strolling in the garden" />
+  <translation id="ParkActivity.Sports" value="Playing sports" />
+  <translation id="ScheduledState.GoToHobby" value="Go to their hobby" />
+  <translation id="ActiveTravelState.GoToHobby" value="Going to their hobby" />
+  <translation id="CurrentState.AtHobby" value="At their hobby" />
+  <translation id="HobbyType.Sport" value="Sports practice" />
+  <translation id="HobbyType.Fitness" value="Gym workout" />
+  <translation id="HobbyType.Study" value="Library class" />
+  <translation id="AtHobby.Sport" value="At sports practice" />
+  <translation id="AtHobby.Fitness" value="Working out at the gym" />
+  <translation id="AtHobby.Study" value="In a class at the library" />
   <translation id="WorkShift.Assigned" value="Assigned to shift" />
   <translation id="WorkStatus.OnVacation" value="(vacation from work: {0} days)" />
   <translation id="SchoolClass.DayClass" value="Assigned to day class" />

@@ -114,5 +114,29 @@ namespace RealTime.CustomAI
 
         /// <summary>A chance in percent for a sick citizen resting at home to look for medical care on each simulation update.</summary>
         public const uint SickSeekCareAtHomeChance = 5u;
+
+        /// <summary>A chance in percent for a resident to have a weekly hobby.</summary>
+        public const uint HobbyChance = 30u;
+
+        /// <summary>A chance in percent for a resident to skip a hobby session on a given day.</summary>
+        public const uint HobbySkipChance = 10u;
+
+        /// <summary>The duration of a hobby session in hours.</summary>
+        public const float HobbySessionHours = 1.5f;
+
+        /// <summary>The minimum time in hours a citizen stays at a hobby session when arriving late.</summary>
+        public const float HobbyMinimumSessionHours = 0.5f;
+
+        /// <summary>How many hours before the departure time a citizen schedules going to the hobby.</summary>
+        public const float HobbyPrepareHours = 1.5f;
+
+        /// <summary>How many hours after the session start a citizen can still go to the hobby.</summary>
+        public const float HobbyLateStartHours = 0.25f;
+
+        /// <summary>The earliest hour of the day to search for a hobby building (most buildings are open by then).</summary>
+        public const float HobbySearchEarliestHour = 8f;
+
+        /// <summary>The latest hour of the day to search for a hobby building.</summary>
+        public const float HobbySearchLatestHour = 20f;
     }
 }

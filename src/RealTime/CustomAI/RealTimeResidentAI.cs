@@ -263,6 +263,8 @@ namespace RealTime.CustomAI
                         {
                             Log.Debug(LogCategory.Events, TimeInfo.Now, $"{GetCitizenDesc(citizenId, ref citizen)} arrived at event building '{eventBuilding}', but the event no longer exists");
                             schedule.Schedule(ResidentState.Unknown);
+                            schedule.CurrentState = GetResidentStateByBuilding(currentBuilding, buildingService);
+                            schedule.CurrentMealType = MealType.None;
                         }
 
                         // Event visit is done; clear travel state and return
@@ -361,6 +363,16 @@ namespace RealTime.CustomAI
                             Log.Debug(LogCategory.State, TimeInfo.Now, $"Citizen {citizenId} arrived at building {currentBuilding} with service {buildingService}, but no specific action is defined for this service, CurrentState = Visiting");
                             break;
                     }
+
+                    // The travel state didn't match this building (trip started by the game or another mod,
+                    // or a leftover state): classify the visit by the building instead of keeping the old state.
+                    if (schedule.CurrentState is ResidentState.InTransition or ResidentState.AtHome or ResidentState.AtWork or ResidentState.AtSchool)
+                    {
+                        schedule.CurrentState = GetResidentStateByBuilding(currentBuilding, buildingService);
+                        schedule.CurrentMealType = MealType.None;
+                        Log.Debug(LogCategory.State, TimeInfo.Now, $"Citizen {citizenId} arrived at building {currentBuilding} with travel state {schedule.ActiveTravelState}, classified by building, CurrentState = {schedule.CurrentState}");
+                    }
+
                     schedule.ClearActiveTravelState();
                     break;
 
@@ -408,6 +420,31 @@ namespace RealTime.CustomAI
             DoScheduledHome(ref residentSchedules[citizenId], instance, citizenId, ref citizen);
         }
 
+        private ResidentState GetResidentStateByBuilding(ushort building, ItemClass.Service buildingService)
+        {
+            if (CommercialBuildingTypesManager.CommercialBuildingTypeExist(building))
+            {
+                var type = CommercialBuildingTypesManager.GetCommercialBuildingType(building);
+                return type.IsFlagSet(CommercialBuildingType.Shopping) ? ResidentState.Shopping : ResidentState.Relaxing;
+            }
+
+            if (ParkBuildingTypesManager.ParkBuildingTypeExist(building))
+            {
+                return ResidentState.Relaxing;
+            }
+
+            var buildingSubService = BuildingMgr.GetBuildingSubService(building);
+            return buildingService switch
+            {
+                ItemClass.Service.Beautification or ItemClass.Service.Monument or ItemClass.Service.Tourism => ResidentState.Relaxing,
+                ItemClass.Service.Commercial when buildingSubService == ItemClass.SubService.CommercialLeisure => ResidentState.Relaxing,
+                ItemClass.Service.Commercial => ResidentState.Shopping,
+                ItemClass.Service.PoliceDepartment when buildingSubService == ItemClass.SubService.PoliceDepartmentBank => ResidentState.AtBank,
+                ItemClass.Service.PublicTransport when buildingSubService == ItemClass.SubService.PublicTransportPost => ResidentState.AtPostOffice,
+                _ => ResidentState.Visiting,
+            };
+        }
+
         /// <summary>Notifies that a citizen has started a journey somewhere.</summary>
         /// <param name="citizenId">The citizen ID to process.</param>
         /// <param name="citizen">A <typeparamref name="TCitizen"/> reference to process.</param>
@@ -429,6 +466,14 @@ namespace RealTime.CustomAI
             {
                 Log.Debug(LogCategory.Movement, $"The citizen {citizenId} begin travel to {schedule.ScheduledState} and is going to {targetBuilding}");
                 schedule.BeginTravel(schedule.ScheduledState);
+                schedule.CurrentState = ResidentState.InTransition;
+            }
+            else if (schedule.ScheduledState == ResidentState.Unknown)
+            {
+                // The trip was started by the game or another mod (e.g. BetterTogether groups).
+                // Drop any travel state left from an earlier trip so the arrival is classified by the building.
+                Log.Debug(LogCategory.Movement, $"The citizen {citizenId} begin an untracked trip to {targetBuilding}");
+                schedule.ClearActiveTravelState();
                 schedule.CurrentState = ResidentState.InTransition;
             }
         }

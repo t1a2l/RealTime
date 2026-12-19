@@ -7,6 +7,7 @@ namespace RealTime.UI
     using ColossalFramework;
     using ColossalFramework.UI;
     using RealTime.CustomAI;
+    using RealTime.Events;
     using RealTime.GameConnection;
     using SkyTools.Localization;
     using SkyTools.Tools;
@@ -250,7 +251,7 @@ namespace RealTime.UI
             if (schedule.ScheduledStateTime != default)
             {
                 string label = localizationProvider.Translate(ScheduledStateTime);
-                string value = schedule.ScheduledStateTime.ToString("t", localizationProvider.CurrentCulture);
+                string value = CityEventBase.RoundToMinute(schedule.ScheduledStateTime).ToString("t", localizationProvider.CurrentCulture);
                 scheduledState += " " + label + " " + value;
             }
 
@@ -336,6 +337,18 @@ namespace RealTime.UI
             parent.height = originalInfoPanelHeight + Math.Max(0f, delta);
         }
 
+        // Schedule hours are floats such as 7.9999995 for 8:00; rounding to whole minutes avoids showing 07:59.
+        private string FormatHour(float hour)
+        {
+            int minutes = (int)Math.Round(hour * 60f) % (24 * 60);
+            if (minutes < 0)
+            {
+                minutes += 24 * 60;
+            }
+
+            return DateTime.Today.AddMinutes(minutes).ToString("t", localizationProvider.CurrentCulture);
+        }
+
         private string TranslateScheduledState(ResidentState state, DateTime stateTime, MealType mealType)
         {
             string scheduledState;
@@ -377,8 +390,8 @@ namespace RealTime.UI
                     return;
                 }
 
-                string schoolStartHour = DateTime.Now.FutureHour(schedule.SchoolClassStartTime).ToString("t", localizationProvider.CurrentCulture);
-                string schoolEndHour = DateTime.Now.FutureHour(schedule.SchoolClassEndTime).ToString("t", localizationProvider.CurrentCulture);
+                string schoolStartHour = FormatHour(schedule.SchoolClassStartTime);
+                string schoolEndHour = FormatHour(schedule.SchoolClassEndTime);
 
                 AppendLine(info, ref labelHeight, null, schoolClass + ": " + schoolStartHour + " - " + schoolEndHour);
 
@@ -409,8 +422,8 @@ namespace RealTime.UI
                 return;
             }
 
-            string workStartHour = DateTime.Now.FutureHour(schedule.WorkShiftStartTime).ToString("t", localizationProvider.CurrentCulture);
-            string workEndHour = DateTime.Now.FutureHour(schedule.WorkShiftEndTime).ToString("t", localizationProvider.CurrentCulture);
+            string workStartHour = FormatHour(schedule.WorkShiftStartTime);
+            string workEndHour = FormatHour(schedule.WorkShiftEndTime);
 
             AppendLine(info, ref labelHeight, null, workShift + " " + shift + ": " + workStartHour + " - " + workEndHour);
 
@@ -456,7 +469,7 @@ namespace RealTime.UI
                 }
             }
 
-            string startHour = DateTime.Now.FutureHour(schedule.HobbyStartHour).ToString("t", localizationProvider.CurrentCulture);
+            string startHour = FormatHour(schedule.HobbyStartHour);
 
             AppendLine(info, ref labelHeight, null, hobby + " (" + days + "): " + startHour);
         }

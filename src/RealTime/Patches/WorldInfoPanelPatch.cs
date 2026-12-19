@@ -214,7 +214,7 @@ namespace RealTime.Patches
                 {
                     if ((eventData.m_flags & EventData.Flags.Active) == 0 && (eventData.m_flags & EventData.Flags.Completed) == 0)
                     {
-                        ___m_nextMatchDate.text = data.StartTime.ToString("g", LocalizationProvider.CurrentCulture);
+                        ___m_nextMatchDate.text = CityEventBase.RoundToMinute(data.StartTime).ToString("g", LocalizationProvider.CurrentCulture);
                     }
                 }
 
@@ -230,7 +230,7 @@ namespace RealTime.Patches
                     if (num4 != 0)
                     {
                         data = Singleton<EventManager>.instance.m_events.m_buffer[num4];
-                        uILabel2.text = data.StartTime.ToString("g", LocalizationProvider.CurrentCulture);
+                        uILabel2.text = CityEventBase.RoundToMinute(data.StartTime).ToString("g", LocalizationProvider.CurrentCulture);
                     }
                 }
             }
@@ -354,7 +354,7 @@ namespace RealTime.Patches
 
             [HarmonyPatch(typeof(FestivalPanel), "RefreshFutureConcert")]
             [HarmonyPostfix]
-            private static void RefreshFutureConcert(UIPanel panel, EventManager.FutureEvent concert) => panel.Find<UILabel>("Date").text = concert.m_startTime.ToString("g", LocalizationProvider.CurrentCulture);
+            private static void RefreshFutureConcert(UIPanel panel, EventManager.FutureEvent concert) => panel.Find<UILabel>("Date").text = CityEventBase.RoundToMinute(concert.m_startTime).ToString("g", LocalizationProvider.CurrentCulture);
         }
 
         [HarmonyPatch]
@@ -1827,7 +1827,7 @@ namespace RealTime.Patches
         {
             try
             {
-                return Singleton<SimulationManager>.instance.FrameToTime(frame).ToString("g", LocalizationProvider.CurrentCulture);
+                return CityEventBase.RoundToMinute(Singleton<SimulationManager>.instance.FrameToTime(frame)).ToString("g", LocalizationProvider.CurrentCulture);
             }
             catch (ArgumentOutOfRangeException)
             {

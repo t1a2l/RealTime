@@ -14,13 +14,13 @@ namespace RealTime.Events
         public DateTime StartTime { get; private set; }
 
         /// <summary>Gets the end time of this city event.</summary>
-        public DateTime EndTime => StartTime.AddHours(GetDuration());
+        public DateTime EndTime => StartTime.AddMinutes(HoursToMinutes(GetDuration()));
 
         /// <summary>Gets the start time of the preparation phase.</summary>
-        public DateTime PrepareStartTime => StartTime.AddHours(-GetPrepareDuration());
+        public DateTime PrepareStartTime => StartTime.AddMinutes(-HoursToMinutes(GetPrepareDuration()));
 
         /// <summary>Gets the end time of the disorganizing phase.</summary>
-        public DateTime DisorganizeEndTime => EndTime.AddHours(GetDisorganizeDuration());
+        public DateTime DisorganizeEndTime => EndTime.AddMinutes(HoursToMinutes(GetDisorganizeDuration()));
 
         /// <summary>Gets the building ID this city event takes place in.</summary>
         public ushort BuildingId { get; private set; }
@@ -74,8 +74,22 @@ namespace RealTime.Events
         {
             BuildingId = buildingId;
             BuildingName = buildingName ?? string.Empty;
-            StartTime = startTime;
+            StartTime = RoundToMinute(startTime);
         }
+
+        /// <summary>
+        /// Rounds a time to the nearest whole minute. Game frames and float hours give times like 15:59:57,
+        /// which would show as 15:59 instead of 16:00.
+        /// </summary>
+        /// <param name="time">The time to round.</param>
+        /// <returns>The time rounded to the nearest minute.</returns>
+        public static DateTime RoundToMinute(DateTime time)
+        {
+            long ticks = (time.Ticks + TimeSpan.TicksPerMinute / 2) / TimeSpan.TicksPerMinute * TimeSpan.TicksPerMinute;
+            return new DateTime(ticks, time.Kind);
+        }
+
+        private static double HoursToMinutes(float hours) => Math.Round(hours * 60d);
 
         /// <summary>
         /// Calculates the citizen's maximum budget for visiting a city event. It depends on the

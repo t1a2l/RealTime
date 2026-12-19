@@ -423,6 +423,9 @@ namespace RealTime.CustomAI
                 return;
             }
 
+            // A guest that arrived at the hotel but still has a street instance stands at the door: send them inside
+            ReleaseInstanceInHotel(citizenId, ref citizen);
+
             if(!Random.ShouldOccur(GetHotelLeaveChance()))
             {
                 // Tourist is sleeping in a hotel
@@ -470,8 +473,7 @@ namespace RealTime.CustomAI
             {
                 case TouristState.LeavingCity:
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} decides to leave the city");
-                    SetTravelState(citizenId, TouristState.LeavingCity);
-                    touristAI.FindVisitPlace(instance, citizenId, currentBuilding, touristAI.GetLeavingReason(instance, citizenId, ref citizen));
+                    LeaveCity(instance, citizenId, ref citizen, currentBuilding);
                     break;
 
                 case TouristState.GoShopping:
@@ -635,7 +637,15 @@ namespace RealTime.CustomAI
         private void HotelCheck(TAI instance, uint citizenId, ref TCitizen citizen, ushort currentBuilding)
         {
             ushort hotelBuilding = CitizenProxy.GetHotelBuilding(ref citizen);
-            if (hotelBuilding != 0)
+            if (hotelBuilding != 0 && CitizenProxy.GetLocation(ref citizen) == Citizen.Location.Hotel)
+            {
+                // Already in the hotel: stay there instead of starting a trip to the same building
+                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} is already in the hotel {hotelBuilding} and stays there");
+                ClearTravelState(citizenId);
+                SetTouristState(citizenId, TouristState.AtHotel);
+                ReleaseInstanceInHotel(citizenId, ref citizen);
+            }
+            else if (hotelBuilding != 0)
             {
                 Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} has an hotel {hotelBuilding} and moves there because of time or weather");
                 StartMovingToHotelBuilding(instance, citizenId, ref citizen, 0, hotelBuilding);
@@ -652,10 +662,62 @@ namespace RealTime.CustomAI
                 else
                 {
                     Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} leaves the city because of time or weather and no hotel was found");
-                    SetTravelState(citizenId, TouristState.LeavingCity);
-                    touristAI.FindVisitPlace(instance, citizenId, 0, touristAI.GetLeavingReason(instance, citizenId, ref citizen));
+                    LeaveCity(instance, citizenId, ref citizen, currentBuilding);
                 }
             }
+        }
+
+        private void LeaveCity(TAI instance, uint citizenId, ref TCitizen citizen, ushort currentBuilding)
+        {
+            bool offerAlreadyPosted = TouristManager.GetTouristData(citizenId).ActiveTravelState == TouristState.LeavingCity;
+            SetTravelState(citizenId, TouristState.LeavingCity);
+
+            if (!offerAlreadyPosted)
+            {
+                touristAI.FindVisitPlace(instance, citizenId, 0, touristAI.GetLeavingReason(instance, citizenId, ref citizen));
+                return;
+            }
+
+            // The leaving offer from the last update was never matched (the tourist is still here):
+            // head to the nearest outgoing outside connection directly instead of posting it again.
+            ushort sourceBuilding = currentBuilding != 0 ? currentBuilding : CitizenProxy.GetCurrentBuilding(ref citizen);
+            ushort outsideConnection = FindNearestOutsideConnection(sourceBuilding);
+            CitizenProxy.SetVisitPlace(ref citizen, citizenId, 0);
+            if (outsideConnection != 0 && touristAI.StartMoving(instance, citizenId, ref citizen, sourceBuilding, outsideConnection))
+            {
+                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} leaving offer was not matched, heading to outside connection {outsideConnection}");
+                return;
+            }
+
+            Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} leaving offer was not matched and no outside connection could be reached, releasing the tourist");
+            CitizenMgr.ReleaseCitizen(citizenId);
+        }
+
+        private static ushort FindNearestOutsideConnection(ushort sourceBuilding)
+        {
+            var buildingManager = Singleton<BuildingManager>.instance;
+            var outsideConnections = buildingManager.GetOutsideConnections();
+            var position = buildingManager.m_buildings.m_buffer[sourceBuilding].m_position;
+            ushort result = 0;
+            float bestDistance = float.PositiveInfinity;
+            for (int i = 0; i < outsideConnections.m_size; ++i)
+            {
+                ushort connection = outsideConnections.m_buffer[i];
+                ref var building = ref buildingManager.m_buildings.m_buffer[connection];
+                if ((building.m_flags & Building.Flags.Outgoing) == 0)
+                {
+                    continue;
+                }
+
+                float distance = (building.m_position - position).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    result = connection;
+                }
+            }
+
+            return result;
         }
 
         private bool StartMovingToVisitBuilding(TAI instance, uint citizenId, ref TCitizen citizen, ushort currentBuilding, ushort visitBuilding)
@@ -710,6 +772,16 @@ namespace RealTime.CustomAI
             }
 
             Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} started moving from building {currentBuilding} to the hotel {hotelBuilding}");
+        }
+
+        private void ReleaseInstanceInHotel(uint citizenId, ref TCitizen citizen)
+        {
+            ushort instanceId = CitizenProxy.GetInstance(ref citizen);
+            if (instanceId != 0 && CitizenProxy.GetLocation(ref citizen) == Citizen.Location.Hotel)
+            {
+                Log.Debug(LogCategory.Movement, TimeInfo.Now, $"Tourist {GetCitizenDesc(citizenId, ref citizen)} is in the hotel but still has instance {instanceId}, releasing it");
+                Singleton<CitizenManager>.instance.ReleaseCitizenInstance(instanceId);
+            }
         }
 
         private uint GetHotelLeaveChance() => TimeInfo.IsNightTime ? 0u : (uint)((TimeInfo.CurrentHour - Config.WakeUpHour) / 0.03f);

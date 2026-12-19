@@ -120,6 +120,12 @@ namespace RealTime.Patches
         [HarmonyPostfix]
         private static void Postfix(HumanAI __instance, ushort instanceID, ref CitizenInstance citizenData, bool success)
         {
+            if (!success && citizenData.m_citizen != 0)
+            {
+                // Diagnostic for the tester report: failed arrivals (e.g. bank trips that never arrive)
+                Log.Debug(LogCategory.Movement, $"Citizen {citizenData.m_citizen} failed to arrive at building {citizenData.m_targetBuilding} (instance {instanceID}, flags {citizenData.m_flags})");
+            }
+
             if (success && citizenData.m_citizen != 0 && RealTimeResidentAI != null && __instance is ResidentAI)
             {
                 ref var citizen = ref Singleton<CitizenManager>.instance.m_citizens.m_buffer[citizenData.m_citizen];

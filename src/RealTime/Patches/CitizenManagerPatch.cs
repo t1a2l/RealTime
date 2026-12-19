@@ -4,6 +4,7 @@ namespace RealTime.Patches
 {
     using ColossalFramework.Math;
     using HarmonyLib;
+    using SkyTools.Tools;
     using RealTime.Core;
     using RealTime.CustomAI;
     using RealTime.Managers;
@@ -76,6 +77,40 @@ namespace RealTime.Patches
             }
         }
 
+
+        // Diagnostic for the tester report: most bank trips lose their instance before arriving.
+        // Logs who releases an instance that is on the way to a bank, with the call stack.
+        [HarmonyPatch(typeof(CitizenManager), "ReleaseCitizenInstance", [typeof(ushort)])]
+        [HarmonyPrefix]
+        private static void ReleaseCitizenInstancePrefix(ushort instance)
+        {
+            if (instance == 0)
+            {
+                return;
+            }
+
+            var citizenManager = CitizenManager.instance;
+            ref var citizenInstance = ref citizenManager.m_instances.m_buffer[instance];
+            ushort targetBuilding = citizenInstance.m_targetBuilding;
+            if (targetBuilding == 0 || citizenInstance.m_citizen == 0)
+            {
+                return;
+            }
+
+            var info = BuildingManager.instance.m_buildings.m_buffer[targetBuilding].Info;
+            if (info == null || info.GetSubService() != ItemClass.SubService.PoliceDepartmentBank)
+            {
+                return;
+            }
+
+            ref var citizen = ref citizenManager.m_citizens.m_buffer[citizenInstance.m_citizen];
+            if (citizen.CurrentLocation != Citizen.Location.Moving)
+            {
+                return;
+            }
+
+            Log.Debug(LogCategory.Movement, $"BankTripDebug: instance {instance} of citizen {citizenInstance.m_citizen} released on the way to bank {targetBuilding}, flags {citizenInstance.m_flags}, path {citizenInstance.m_path}{System.Environment.NewLine}{System.Environment.StackTrace}");
+        }
 
         private static void UpdateCitizenAge(uint citizenId)
         {

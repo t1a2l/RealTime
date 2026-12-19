@@ -36,6 +36,9 @@ namespace RealTime.UI
 
         // private readonly ITimeInfo timeInfo;
         private UILabel scheduleLabel;
+        private float originalItemsPanelHeight;
+        private float originalInfoPanelHeight;
+        private float shownLabelHeight = -1f;
 
         // The panel is reused. This cache must always be associated with a citizen.
         private uint cachedCitizenId;
@@ -55,9 +58,16 @@ namespace RealTime.UI
                 return false;
             }
 
+            originalItemsPanelHeight = ItemsPanel.height;
+            originalInfoPanelHeight = ItemsPanel.parent.height;
+
             scheduleLabel = UIComponentTools.CreateCopy(statusLabel, ItemsPanel, ComponentId);
 
+            // Long lines (instance flags in debug mode) wrap inside the panel, and the label grows to fit them.
+            scheduleLabel.autoSize = false;
             scheduleLabel.width = 270;
+            scheduleLabel.wordWrap = true;
+            scheduleLabel.autoHeight = true;
             scheduleLabel.zOrder = statusLabel.zOrder + 1;
             scheduleLabel.isVisible = false;
             scheduleLabel.text = string.Empty;
@@ -298,9 +308,32 @@ namespace RealTime.UI
 
             AppendHobbyInfo(info, ref labelHeight, ref schedule);
 
-            scheduleLabel.height = labelHeight;
             scheduleLabel.text = info.ToString();
             SetCustomPanelVisibility(scheduleLabel, info.Length > 0);
+            UpdatePanelHeight();
+        }
+
+        // SetCustomPanelVisibility only resizes the panel when the label is shown or hidden,
+        // so grow or shrink it here when the number of lines changes while it stays visible.
+        private void UpdatePanelHeight()
+        {
+            var parent = ItemsPanel.parent;
+            if (parent?.isVisible != true || !scheduleLabel.isVisible)
+            {
+                shownLabelHeight = -1f;
+                return;
+            }
+
+            if (scheduleLabel.height == shownLabelHeight)
+            {
+                return;
+            }
+
+            shownLabelHeight = scheduleLabel.height;
+            ItemsPanel.PerformLayout();
+            var lastComponent = ItemsPanel.components[ItemsPanel.components.Count - 1];
+            float delta = lastComponent.relativePosition.y + lastComponent.height + ItemsPanel.autoLayoutPadding.vertical - originalItemsPanelHeight;
+            parent.height = originalInfoPanelHeight + Math.Max(0f, delta);
         }
 
         private string TranslateScheduledState(ResidentState state, DateTime stateTime, MealType mealType)
@@ -463,6 +496,7 @@ namespace RealTime.UI
             scheduleLabel.text = string.Empty;
             scheduleLabel.height = 0;
             SetCustomPanelVisibility(scheduleLabel, false);
+            shownLabelHeight = -1f;
         }
 
         private static void AppendTranslatedLine(StringBuilder info, ref float labelHeight, string key, string value)

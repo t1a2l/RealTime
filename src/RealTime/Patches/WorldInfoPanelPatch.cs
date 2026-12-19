@@ -173,17 +173,30 @@ namespace RealTime.Patches
 
                 if (info.Length == 0)
                 {
+                    if (baseAgeWealthHeight > 0f)
+                    {
+                        ___m_AgeWealth.height = baseAgeWealthHeight;
+                        __instance.component.height = basePanelHeight;
+                    }
+
                     return;
                 }
 
-                ___m_AgeWealth.text += Environment.NewLine + info;
-                ___m_AgeWealth.height = labelHeight;
-
-                if (RealTimeConfig.DebugMode)
+                // Grow the label and the panel by the added lines only, so the vanilla lines below
+                // (tourist type, "Going to ...") are pushed down but stay visible.
+                if (baseAgeWealthHeight <= 0f)
                 {
-                    __instance.component.height = 180f;
+                    baseAgeWealthHeight = ___m_AgeWealth.height;
+                    basePanelHeight = __instance.component.height;
                 }
+
+                ___m_AgeWealth.text += Environment.NewLine + info;
+                ___m_AgeWealth.height = baseAgeWealthHeight + labelHeight;
+                __instance.component.height = basePanelHeight + labelHeight;
             }
+
+            private static float baseAgeWealthHeight;
+            private static float basePanelHeight;
         }
 
         [HarmonyPatch]

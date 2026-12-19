@@ -57,6 +57,7 @@ namespace RealTime.Events
             public ICityEvent Source;
             public DateTime Start;       // PrepareStartTime
             public DateTime End;         // DisorganizeEndTime
+            public DateTime AttendEnd;   // EndTime: attendees leave when the event itself ends, not after cleanup
             public ushort[] Buildings;   // main building + attendance buildings (stands)
         }
 
@@ -807,12 +808,13 @@ namespace RealTime.Events
 
         public bool IsEventAttendanceWindow(ushort buildingId, DateTime now)
         {
-            // true from (StartTime - attendingTimeMargin) until EndTime, for the event building or its attendance buildings
+            // true from (PrepareStartTime - attendingTimeMargin) until EndTime, for the event building or its attendance buildings.
+            // Cleanup (DisorganizeEndTime) only keeps the building open, attendees are free to leave.
             var windows = eventWindows;
             for (int i = 0; i < windows.Length; ++i)
             {
                 var w = windows[i];
-                if (now >= w.Start.AddHours(-attendingTimeMargin) && now < w.End && Array.IndexOf(w.Buildings, buildingId) >= 0)
+                if (now >= w.Start.AddHours(-attendingTimeMargin) && now < w.AttendEnd && Array.IndexOf(w.Buildings, buildingId) >= 0)
                 {
                     return true;
                 }
@@ -1069,7 +1071,7 @@ namespace RealTime.Events
                 {
                     var e = windowScratch[i];
                     var w = current[i];
-                    same = ReferenceEquals(w.Source, e) && w.Start == e.PrepareStartTime && w.End == e.DisorganizeEndTime;
+                    same = ReferenceEquals(w.Source, e) && w.Start == e.PrepareStartTime && w.End == e.DisorganizeEndTime && w.AttendEnd == e.EndTime;
                 }
 
                 if (same)
@@ -1093,6 +1095,7 @@ namespace RealTime.Events
                     Source = e,
                     Start = e.PrepareStartTime,
                     End = e.DisorganizeEndTime,
+                    AttendEnd = e.EndTime,
                     Buildings = [.. buildings]
                 };
             }

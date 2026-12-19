@@ -252,6 +252,12 @@ namespace RealTime.CustomAI
 
         private bool CanAttendEvent(uint citizenId, ref TCitizen citizen, ICityEvent cityEvent, ref ushort targetBuildingId)
         {
+            if (WeatherInfo.IsBadWeather && cityEvent is VanillaEvent { IsOpenAir: true } && !Random.ShouldOccur(Constants.BadWeatherOpenAirEventChance))
+            {
+                Log.Debug(LogCategory.Events, $"Citizen {citizenId} skips the open air event {cityEvent.BuildingId} because of bad weather.");
+                return false;
+            }
+
             var age = CitizenProxy.GetAge(ref citizen);
             var gender = CitizenProxy.GetGender(citizenId);
             var education = CitizenProxy.GetEducationLevel(ref citizen);

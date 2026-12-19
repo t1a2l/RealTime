@@ -47,6 +47,9 @@ namespace RealTime.CustomAI
         /// <summary>A chance in percent for a tourist to go to an event.</summary>
         public const uint TouristEventChance = 70;
 
+        /// <summary>A chance in percent for a citizen to still go to an open air event (concert, parade) in bad weather.</summary>
+        public const uint BadWeatherOpenAirEventChance = 20u;
+
         /// <summary>A hard coded game value describing a 'do nothing' probability for a tourist.</summary>
         public const int TouristDoNothingProbability = 5000;
 

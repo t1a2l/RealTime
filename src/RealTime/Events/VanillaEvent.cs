@@ -36,6 +36,19 @@ namespace RealTime.Events
         public override EventColor Color => eventManager.GetEventColor(EventId);
 
         /// <summary>
+        /// Gets a value indicating whether this event takes place in the open air without shelter (concerts, parades),
+        /// so bad weather keeps most people away. Race stands are sheltered.
+        /// </summary>
+        public bool IsOpenAir
+        {
+            get
+            {
+                string aiType = eventManager.GetEventAIType(EventId);
+                return aiType == "ConcertAI" || aiType == "ParadeAI";
+            }
+        }
+
+        /// <summary>
         /// Cache for the list of building IDs attending this city event, including the building ID this event takes place in.
         /// </summary>
         private HashSet<ushort> _attendanceBuildings;

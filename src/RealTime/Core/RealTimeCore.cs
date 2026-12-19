@@ -235,6 +235,8 @@ namespace RealTime.Core
             AcademicYearAIPatch.TimeInfo = null;
             BuildingAIPatch.RealTimeBuildingAI = null;
             BuildingAIPatch.WeatherInfo = null;
+            BuildingAIPatch.RealTimeEventManager = null;
+            BuildingAIPatch.TimeInfo = null;
             BuildingManagerPatch.RealTimeBuildingAI = null;
             CommercialBuildingAIPatch.RealTimeBuildingAI = null;
             CommonBuildingAIPatch.RealTimeBuildingAI = null;  
@@ -463,6 +465,8 @@ namespace RealTime.Core
 
             BuildingAIPatch.RealTimeBuildingAI = realTimeBuildingAI;
             BuildingAIPatch.WeatherInfo = gameConnections.WeatherInfo;
+            BuildingAIPatch.RealTimeEventManager = eventManager;
+            BuildingAIPatch.TimeInfo = timeInfo;
 
             BuildingManagerPatch.RealTimeBuildingAI = realTimeBuildingAI;
             CommercialBuildingAIPatch.RealTimeBuildingAI = realTimeBuildingAI;
